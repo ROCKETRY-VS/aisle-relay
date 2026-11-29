@@ -1,6 +1,17 @@
 'use strict';
 
 const russian = {
+  "Your shift has started. The first cart is waiting at Receiving.": "Смена началась. Первая тележка ждёт на приёмке.",
+  "Pick up the cart at Receiving and deliver its items to the right shelves.": "Заберите тележку на приёмке и развезите товары по нужным полкам.",
+  "All items are packed. Seal the box for shipping.": "Все товары в коробке. Закройте её перед отправкой.",
+  "{count} of {total} left": "{count} из {total} осталось",
+  "{count} of {total} picked": "{count} из {total} собрано",
+  "{count} of {total} tasks complete": "Выполнено {count} из {total}",
+  "New cart assigned · items: {count}": "Выдана новая тележка · позиций: {count}",
+  "New order assigned · items: {count}": "Поступил новый заказ · позиций: {count}",
+  "Cart collected · items: {count}. First shelf: {cell}.": "Тележка получена · позиций: {count}. Первая полка — {cell}.",
+  "{item} packed · {count} / {total}": "{item} в коробке · {count} / {total}",
+  "Pick every item on the order by matching its SKU, seal the box, and send it down the conveyor to Sorting.": "Соберите все позиции по кодам, закройте коробку и отправьте её по конвейеру на сортировку.",
   "Play": "Игра",
   "Stats": "Статистика",
   "Settings": "Настройки",

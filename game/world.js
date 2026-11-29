@@ -15,7 +15,7 @@ function noise(x,y,k=0){const n=Math.sin(x*178.17+y*93.29+k*31.76)*7542.83;retur
 function stamp(txt,x,y,z,size,color,side='x'){const p=project(x,y,z);g.save();g.translate(...p);g.transform(1,side==='x'?.5:-.5,0,1,0,0);g.font='bold '+size+'px monospace';g.fillStyle=color;if(mirrorLettering){g.scale(-1,1);g.textAlign='right'}g.fillText(txt,0,0);g.restore()}
 function floorText(txt,x,y,size){g.save();g.translate(...project(x,y,.3));g.transform(1,.5,-.77,.4,0,0);g.font='bold '+size+'px monospace';g.fillStyle='#bac9c1';g.globalAlpha=.63;g.fillText(txt,0,0);g.restore()}
 function outline(x,y,w,d,z,color,th=.055){plate(x,y,w,th,z,color);plate(x,y+d-th,w,th,z,color);plate(x,y,th,d,z,color);plate(x+w-th,y,th,d,z,color)}
-let layout=layouts[0],shelves=[],mirrorLettering=false,cageAtDock=true,conveyor,parcels=[];
+let layout=layouts[0],shelves=[],mirrorLettering=false,cageAtDock=0,conveyor,parcels=[];
 const maxX=20,maxY=18,parcelTravel=4400;
 const locations={};
 const solids=[],objects=[];
@@ -148,7 +148,7 @@ function drawAvatar(){const c=document.getElementById('avatar').getContext('2d')
 function drawCage(count){
  const w=1.22,d=.79;for(const x of [.10,.96])for(const y of [.12,.69]){const q=project(x,y,2);rect(q[0]-2,q[1]-1,4,5,'#243039')}
  cube(0,0,5,w,d,3,'#a3b8bf','#637e8a','#536b78');
- for(let i=0;i<3;i++){if(i>=count)break;const a=[.08,.62,.16][i],z=i===2?20:8;carton(a,.12,z,.49,.53,12,4+i,i===2)}
+ for(let i=0;i<count;i++)carton(i%2?.62:.08,.12,8+Math.floor(i/2)*9,.49,.53,9,4+i,i%3===2);
  for(const x of [0,w])for(const y of [0,d])line(project(x,y,7),project(x,y,35),'#b2c6c9',2);
  for(const z of [13,20,27,35]){line(project(0,d,z),project(w,d,z),'#98aeb3');line(project(w,0,z),project(w,d,z),'#859da7')}
  for(let x=.17;x<w;x+=.2)line(project(x,d,7),project(x,d,35),'#92a7af');
@@ -158,7 +158,7 @@ function drawCage(count){
 function setLayout(id){
  layout=layouts.find(m=>m.id===id)||layouts[0];shelves=[];solids.length=0;objects.length=0;
  for(const k of Object.keys(locations))delete locations[k];
- placed=new Set();taken=new Set();shipped=0;cageAtDock=true;parcels=[];
+ placed=new Set();taken=new Set();shipped=0;cageAtDock=0;parcels=[];
  path=[];next=null;hover=null;carried=false;target=null;direction={x:0,y:0};
  const [cx,cy]=layout.cage,[bx,by]=layout.belt;
  locations.receive={name:'Cart',x:layout.receive[0],y:layout.receive[1],mark:[cx+.7,cy+.4,39]};
@@ -169,16 +169,31 @@ function setLayout(id){
    locations[code]={name:code,x:vertical?Math.ceil(x+1.05):Math.floor(mx),y:vertical?Math.floor(my):Math.ceil(y+1.05),mark:[mx,my,82]}}
   rack(s)
  }
- block(cx,cy,1.5,1.04);add(cx,cy,cx+cy+1.3,()=>{if(cageAtDock)drawCage(3)},{x:cx,y:cy,w:1.5,d:1.04,h:36,key:'receive'});
+ block(cx,cy,1.5,1.04);add(cx,cy,cx+cy+1.3,()=>{if(cageAtDock)drawCage(cageAtDock)},{x:cx,y:cy,w:1.5,d:1.04,h:36,key:'receive'});
  layout.pallets.forEach(([x,y])=>palletStack(x,y));belt(bx,by,layout.beltDirection);forklift(...layout.fork);cart(...layout.cart);bollard(cx-.15,cy-.15);bollard(bx-.12,by-.15);
  player={x:layout.receive[0],y:layout.receive[1]};resize()
 }
-function nearest(x,y){let best=null,dist=Infinity;for(let i=0;i<=maxX;i++)for(let j=0;j<=maxY;j++){if(solid(i,j))continue;let d=(i-x)**2+(j-y)**2;if(d<dist){best={x:i,y:j};dist=d}}return best}
-function walkTo(x,y){if(paused)return false;const start=next?next.to:player;const end=nearest(x,y);if(!end)return false;const key=(a,b)=>a+','+b;
-let queue=[{x:start.x,y:start.y,prev:null}],visited=new Set([key(start.x,start.y)]),found=null;
-for(let i=0;i<queue.length;i++){const p=queue[i];if(p.x===end.x&&p.y===end.y){found=p;break}for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let a=p.x+dx,b=p.y+dy,k=key(a,b);if(!visited.has(k)&&!solid(a,b)){visited.add(k);queue.push({x:a,y:b,prev:p})}}}
-if(!found)return false;let out=[];for(let p=found;p.prev;p=p.prev)out.push({x:p.x,y:p.y});direction={x:0,y:0};path=out.reverse();return true}
-function go(){const t=locations[target];return t&&walkTo(t.x,t.y)}
+function walkTo(x,y,reach=0){
+ if(paused)return false;
+ const start=next?next.to:player,key=(a,b)=>a+','+b;
+ const queue=[{x:start.x,y:start.y,prev:null}],visited=new Set([key(start.x,start.y)]);
+ let found=null,best=null,bestDistance=Infinity;
+ for(let i=0;i<queue.length;i++){
+  const p=queue[i],dx=p.x-x,dy=p.y-y;
+  if(Math.abs(dx)+Math.abs(dy)<=reach){found=p;break}
+  const distance=dx*dx+dy*dy;
+  if(distance<bestDistance){best=p;bestDistance=distance}
+  for(const [sx,sy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const a=p.x+sx,b=p.y+sy,k=key(a,b);
+   if(!visited.has(k)&&!solid(a,b)){visited.add(k);queue.push({x:a,y:b,prev:p})}
+  }
+ }
+ const end=found||(!reach&&best);
+ if(!end)return false;
+ const out=[];for(let p=end;p.prev;p=p.prev)out.push({x:p.x,y:p.y});
+ direction={x:0,y:0};path=out.reverse();return true;
+}
+function go(){const t=locations[target];return t&&walkTo(t.x,t.y,1)}
 function setDirection(x,y){
  direction={x,y};
  if(x||y){path=[];if(!next&&!paused)beginStep(manualStep(player))}
@@ -272,7 +287,7 @@ function pointer(e){const b=canvas.getBoundingClientRect(),u=((e.clientX-b.left)
 function inside(p,pts){let res=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a[1]>p.v)!==(b[1]>p.v)&&p.u<(b[0]-a[0])*(p.v-a[1])/(b[1]-a[1])+a[0])res=!res}return res}
 canvas.addEventListener('pointermove',e=>hover=pointer(e));canvas.addEventListener('pointerleave',()=>hover=null);
 canvas.addEventListener('click',e=>{if(paused)return;canvas.focus({preventScroll:true});let p=pointer(e);const t=locations[target];if(t){const [cx,cy]=markerPoint(t);if(Math.abs(p.u-cx)<33&&p.v>cy-23&&p.v<cy+5){go();return}}
-for(const o of [...objects].sort((a,b)=>b.depth-a.depth)){const r=o.region;if(r&&inside(p,regionHull(r))){const dest=locations[r.key];if(dest){walkTo(dest.x,dest.y);return}}}walkTo(p.x,p.y)});
+for(const o of [...objects].sort((a,b)=>b.depth-a.depth)){const r=o.region;if(r&&inside(p,regionHull(r))){const dest=locations[r.key];if(dest){walkTo(dest.x,dest.y,1);return}}}walkTo(p.x,p.y)});
 new ResizeObserver(resize).observe(canvas);drawAvatar();requestAnimationFrame(draw);
 function updateStock(stockIn,stockOut,num,atDock){const changes=new Set([...placed,...stockIn,...taken,...stockOut]);const newIn=new Set(stockIn),newOut=new Set(stockOut);for(const k of changes)if(placed.has(k)===newIn.has(k)&&taken.has(k)===newOut.has(k))changes.delete(k);if(num!==shipped)changes.add('ship');if(atDock!==cageAtDock)changes.add('receive');cageAtDock=atDock;placed=newIn;taken=newOut;shipped=num;for(const o of objects)if(o.region&&changes.has(o.region.key))o.repaint()}
 return {locations,go,setDirection,near,walkTo,setLayout,updateStock,refreshLabels:resize,dispatch(){parcels.push(performance.now())},scan(){flashStart=performance.now()},moving(){return !!next||path.length>0},pause:v=>{paused=v},setTarget(k,load){if(k!==target)path=[];target=k;carried=load},position(){return {...player}},restore(p){if(p&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&!solid(p.x,p.y)){player={x:p.x,y:p.y};path=[];next=null}}}

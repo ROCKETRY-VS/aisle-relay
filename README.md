@@ -1,6 +1,6 @@
 # Aisle Relay
 
-A small isometric warehouse simulator. Stock shelves, match product codes, pack orders, and send boxes down the conveyor to Sorting. Three warehouses keep separate shift progress.
+A small isometric warehouse simulator. Every new shift brings three stocking carts and three customer orders with one to five products each. Scan the right SKUs, stock the shelves, pack orders, and send boxes down the conveyor to Sorting. Three warehouses keep separate shift progress.
 
 ## Play on Windows
 
