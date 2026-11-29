@@ -56,6 +56,9 @@ body{-webkit-user-select:none;user-select:none}
 dialog{max-height:calc(100dvh - 20px);overscroll-behavior:contain}
 [data-kind="welcome"] #close{visibility:hidden}
 #startShift{min-height:48px}
+.settings-language{display:grid;gap:8px;margin:18px 0 4px;color:#d6e0e8;font-weight:650}
+.settings-language select{appearance:none;min-height:44px;width:100%;padding:9px 38px 9px 12px;border:1px solid #5a6775;border-radius:7px;background:#222c36 linear-gradient(45deg,transparent 50%,#bed99b 50%) right 16px center/6px 6px no-repeat;color:#ecf0f4;font:inherit;color-scheme:dark}
+.settings-language select:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
 @media (pointer:coarse){
  .brief-pc,.controls,.world-bottom #goto,.action kbd{display:none}
  .brief-touch{display:block}
@@ -72,6 +75,7 @@ dialog{max-height:calc(100dvh - 20px);overscroll-behavior:contain}
  .action kbd{display:none}.map-head .help{margin-left:auto}
  .modes button,.map-select,.map-head .help{min-height:44px}
 }
+@media(max-width:400px){.top nav{gap:9px}.top .nav i{display:none}.top .brand strong{font-size:16px}.top .brand{margin-right:7px}.top-right{gap:4px}}
 @media (min-width:660px) and (max-height:610px) and (orientation:landscape){
  .top{height:44px}.top-inner,main{padding-inline:11px}
  .top-inner .brand{margin-right:22px}.brand strong{font-size:20px}

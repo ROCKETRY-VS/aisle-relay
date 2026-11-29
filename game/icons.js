@@ -4,6 +4,7 @@ const iconPaths = {
   stats: '<path d="M4 4v16h16M8 16v-3h3v3m2 0V9h3v7m2 0V6h3v10"/>',
   mute: '<path d="M3 10h4l5-5v14l-5-5H3zM16 15l5-6m-5 0 5 6"/>',
   sound: '<path d="M3 10h4l5-5v14l-5-5H3zM16 9l2 3-2 3m3-8 3 5-3 5"/>',
+  settings: '<path d="M10 3h4l1 3 3 1 3 3v4l-3 3-3 1-1 3h-4l-1-3-3-1-3-3v-4l3-3 3-1z"/><circle cx="12" cy="12" r="3"/>',
   clock: '<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8zM12 7v5h4"/>',
   checklist: '<path d="M4 4h16v16H4zM7 9l1 1 2-3m-3 8 1 1 2-3m3-5h4m-4 6h4"/>',
   bolt: '<path d="M11 3 6 13h5l-1 8 8-12h-5l2-6z"/>',

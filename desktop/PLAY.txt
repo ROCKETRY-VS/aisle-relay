@@ -5,6 +5,7 @@ Keep the game folder and DLLs beside the executable.
 
 Move with WASD or the arrow keys, or click a destination on the map.
 Press E or use the action button to route, scan, pack, and ship.
+Open the gear menu to switch between English and Russian.
 Progress is saved automatically on this PC.
 
 Requires 64-bit Windows 10 or 11, .NET Framework 4.8 or later, and Microsoft Edge WebView2 Runtime.

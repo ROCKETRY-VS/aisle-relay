@@ -8,6 +8,8 @@ Download `Aisle-Relay-Windows-x64.zip` from the repository’s Releases page. Ex
 
 Hold WASD or the arrow keys to move, or click the warehouse map. Press E or use the scanner button to route, scan, pack, and ship.
 
+Open the gear menu to switch between English and Russian. The language is saved independently of shift progress.
+
 ## Build from source
 
 On 64-bit Windows, run `./desktop/build.ps1` from PowerShell. The script downloads a pinned WebView2 SDK from NuGet, verifies its checksum, and packages the app under `dist/`.

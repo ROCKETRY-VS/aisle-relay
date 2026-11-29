@@ -122,7 +122,7 @@ outline(conveyor.roomX,by-1.65,3.45,4.43,.03,'#78aebd',.09);
 for(let x=-20;x<32;x+=1.25){plate(x,layout.lane,.72,.085,0,'#b4beae');plate(x,layout.lane-.15,.75,.025,0,'#65716c')}
 for(let i=0;i<7;i++){plate(cx-.24+i*.32,cy+1.6,.15,.24,.05,layout.line);plate(bx-.24+i*.49,by-.5,.24,.18,.05,layout.line)}
 for(const x of [1.7,10.4]){poly([[0,.16],[.6,.16],[.6,0],[1,.36],[.6,.72],[.6,.55],[0,.55]].map(([a,b])=>project(x+a,layout.lane-.7+b,.05)),'#98a39e')}
-floorText('RECEIVING',cx-.4,cy+2.3,11);floorText('CONVEYOR',bx+.12,by+1.9,11);
+floorText(translate('RECEIVING'),cx-.4,cy+2.3,11);floorText(translate('CONVEYOR'),bx+.12,by+1.9,11);
 for(const [x,y] of [[1,7],[10,10.6],[8,14.6],[-3,9.2],[16,6]]){plate(x,y,1.06,.47,0,'#34414b');for(let i=0;i<9;i++)plate(x+.07+i*.115,y+.05,.04,.36,.01,'#65717a')}
 for(const o of objects){if(o.region){const r=o.region;plate(r.x+.35,r.y+.08,r.w+.24,r.d+.41,.03,'#303c47')}}
 building();
@@ -264,8 +264,8 @@ const behindRack=objects.some(({region,depth})=>{
 if(behindRack)paintWorker(actorX,actorY,t,true);
 poly([[actorX-5,actorY-49],[actorX+5,actorY-49],[actorX,actorY-43]],'#91ddff');
 const [sortX,sortY]=project(conveyor.end,conveyor.y-.65,45);
-marker(sortX,sortY,'SORTING · '+delivered,t,true);
-if(obj){const [sx,sy]=markerPoint(obj);marker(sx,sy,obj.name.toUpperCase(),t)}
+marker(sortX,sortY,translate('SORTING · ')+delivered,t,true);
+if(obj){const [sx,sy]=markerPoint(obj);marker(sx,sy,translate(obj.name).toUpperCase(),t)}
 
 }
 function pointer(e){const b=canvas.getBoundingClientRect(),u=((e.clientX-b.left)*canvas.width/b.width-offX)/ratio,v=((e.clientY-b.top)*canvas.height/b.height-offY)/ratio;const x=Math.floor((u/U+v/V)/2),y=Math.floor((v/V-u/U)/2);return {x,y,u,v}}
@@ -275,5 +275,5 @@ canvas.addEventListener('click',e=>{if(paused)return;canvas.focus({preventScroll
 for(const o of [...objects].sort((a,b)=>b.depth-a.depth)){const r=o.region;if(r&&inside(p,regionHull(r))){const dest=locations[r.key];if(dest){walkTo(dest.x,dest.y);return}}}walkTo(p.x,p.y)});
 new ResizeObserver(resize).observe(canvas);drawAvatar();requestAnimationFrame(draw);
 function updateStock(stockIn,stockOut,num,atDock){const changes=new Set([...placed,...stockIn,...taken,...stockOut]);const newIn=new Set(stockIn),newOut=new Set(stockOut);for(const k of changes)if(placed.has(k)===newIn.has(k)&&taken.has(k)===newOut.has(k))changes.delete(k);if(num!==shipped)changes.add('ship');if(atDock!==cageAtDock)changes.add('receive');cageAtDock=atDock;placed=newIn;taken=newOut;shipped=num;for(const o of objects)if(o.region&&changes.has(o.region.key))o.repaint()}
-return {locations,go,setDirection,near,walkTo,setLayout,updateStock,dispatch(){parcels.push(performance.now())},scan(){flashStart=performance.now()},moving(){return !!next||path.length>0},pause:v=>{paused=v},setTarget(k,load){target=k;carried=load;path=[]},position(){return {...player}},restore(p){if(p&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&!solid(p.x,p.y)){player={x:p.x,y:p.y};path=[];next=null}}}
+return {locations,go,setDirection,near,walkTo,setLayout,updateStock,refreshLabels:resize,dispatch(){parcels.push(performance.now())},scan(){flashStart=performance.now()},moving(){return !!next||path.length>0},pause:v=>{paused=v},setTarget(k,load){if(k!==target)path=[];target=k;carried=load},position(){return {...player}},restore(p){if(p&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&!solid(p.x,p.y)){player={x:p.x,y:p.y};path=[];next=null}}}
 })();
