@@ -6,9 +6,9 @@ An isometric warehouse simulator in English and Russian. Check in with security,
 
 Download `Aisle-Relay-Windows-x64.zip` from the repository’s Releases page. Extract the entire ZIP and launch **Aisle Relay.exe**. The game opens in its own window, uses local game files, and saves progress on this PC. Requires 64-bit Windows 10 or 11, .NET Framework 4.8 or later, and [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/).
 
-Hold WASD or the arrow keys to move, or click the warehouse map. Press E or use the scanner button to route, scan, pack, and ship.
+The game opens full screen with a collapsible scanner dock. Its tabs show the assignment, log, stats, warehouses, and settings. On Windows, press F11 to toggle full screen. Hold WASD or the arrow keys to move, or click the warehouse map. Hold Q or R or drag across the map to turn in place. Press E or use the scanner button to route, scan, pack, and ship.
 
-Open the gear menu to switch between English and Russian. The language is saved independently of shift progress.
+Open the scanner’s Settings tab to switch between English and Russian. The language is saved independently of shift progress.
 
 ## Build from source
 

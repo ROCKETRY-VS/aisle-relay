@@ -75,15 +75,10 @@ function refreshRoute(t=task()){
  const key=[t.kind,t.target,val].join(':');
  if(routeState===key)return;
  routeState=key;
- const el=$('goto'),action=$('action'),mapAction=$('mapAct');
+ const action=$('action'),mapAction=$('mapAct');
  const isMoving=val==='moving',needsRoute=val==='idle',canScan=val==='near';
  const actionLabel=isMoving?translate('Moving…'):needsRoute?translate('Route to target'):t.action;
  const actionIcon=needsRoute||isMoving||t.kind==='ship'?'route':t.kind==='done'?'stats':t.kind==='pack'?'box':'scan';
- el.hidden=val==='off'||canScan;
- el.disabled=isMoving;
- el.className=isMoving?'travelling':'';
- el.innerHTML=icon('route')+(isMoving?translate('En route'):translate('Go to target'));
- el.title=translate('Route to target');
  action.setAttribute('aria-disabled',String(isMoving));
  action.dataset.stage=val;
  action.innerHTML=icon(actionIcon)+'<span>'+actionLabel+'</span>'+(isMoving?'':'<kbd>E</kbd>');
@@ -108,7 +103,7 @@ function paintCargo(t){
  }
 }
 function render(){
- const t=task(),put=state.mode==='put';$('mapName').textContent=translate(map.name);$('shiftName').textContent=translate('SHIFT ')+pad(state.number)+(t.kind==='done'?translate(' · COMPLETE'):'');
+ const t=task(),put=state.mode==='put';$('shiftName').textContent=translate('SHIFT ')+pad(state.number)+(t.kind==='done'?translate(' · COMPLETE'):'');
  $('time').textContent=fmt(state.seconds);$('count').textContent=total();$('goal').textContent=' / '+shiftGoal(state);$('shiftProgress').max=shiftGoal(state);$('shiftProgress').value=total();$('xp').textContent=career.xp;
  $('coins').textContent=career.coins;$('rate').textContent=translate('{rate} per item',{rate:itemRate(career.xp)});
  Warehouse.setAccess(state.stage!=='security');
@@ -118,7 +113,7 @@ function render(){
  $('productName').textContent=t.name;$('sku').textContent=t.sub;$('qty').textContent=t.quantity?'×'+t.quantity:'';drawItem($('thumb'),t.art);paintCargo(t);
  $('mapItem').hidden=t.kind!=='pick'&&t.kind!=='place';
  $('mapItem').textContent=t.item?`${translate(t.item.name)} · SKU ${t.item.sku}`:'';
- Warehouse.setTarget(t.target||null,t.load);syncStock();refreshRoute(t);updateSound();drawLog()
+ Warehouse.setTarget(t.target||null,t.load);syncStock();refreshRoute(t);updateSound();drawLog();renderDetails()
 }
 function assign(m){
  if(state.stage!=='role')return;
@@ -171,7 +166,14 @@ function go(){
  if(Warehouse.go())refreshRoute();
  else say(translate('No route found. Try an open aisle.'),true);
 }
-function show(kind,title,mark){Warehouse.pause(true);dialog.dataset.kind=kind;$('modalIcon').innerHTML=icon(mark);$('modalBody').innerHTML='<h2 id="dialogTitle"></h2>';$('dialogTitle').textContent=title;if(!dialog.open)dialog.showModal();$('statsTab').classList.toggle('active',kind==='stats');$('gameTab').classList.toggle('active',kind!=='stats');return $('modalBody')}
+function show(kind,title,mark){
+ releaseKeys();Warehouse.pause(true);setDock(true);
+ $('dockBody').inert=true;dialog.dataset.kind=kind;$('modalIcon').innerHTML=icon(mark);
+ $('modalBody').innerHTML='<h2 id="dialogTitle"></h2>';$('dialogTitle').textContent=title;
+ if(kind!=='help'&&!dialog.open)selectTab('gameTab');
+ if(!dialog.open)dialog.show();
+ $('close').focus({preventScroll:true});return $('modalBody');
+}
 function chooseItem(t){
  const pick=t.kind==='pick',body=show('items',pick?translate('Shelf ')+t.code:translate('Cart at shelf ')+t.code,pick?'scanner':'basket');
  const requested=document.createElement('div');requested.className='request-line';requested.innerHTML='<canvas width="48" height="48" aria-hidden="true"></canvas><div><small></small><strong></strong><b></b></div>';
@@ -203,22 +205,22 @@ function chooseItem(t){
 function tick(){refreshRoute();const now=performance.now(),dt=now-lastTime;lastTime=now;if(!document.hidden&&(!dialog.open||dialog.dataset.kind==='items')&&!isComplete(state)){fraction+=Math.min(dt,1500);while(fraction>=1000){state.seconds++;fraction-=1000}$('time').textContent=fmt(state.seconds)}if(now-lastSave>5000){save();lastSave=now}}
 function overview(canvas,m){
  const c=canvas.getContext('2d');c.clearRect(0,0,160,82);c.save();c.translate(82,14);
- const point=(x,y,z=0)=>[(x-y)*2.8,(x+y)*1.35-z];
+ const point=(x,y,z=0)=>[(x-y)*1.88,(x+y)*.88-z];
  const poly=(pts,col)=>{c.fillStyle=col;c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill()};
  function block(x,y,w,d,h,color){const A=point(x,y,h),B=point(x+w,y,h),C=point(x+w,y+d,h),D=point(x,y+d,h);poly([D,C,point(x+w,y+d),point(x,y+d)],'#506477');poly([B,C,point(x+w,y+d),point(x+w,y)],'#384654');poly([A,B,C,D],color)}
- block(-5,0,26,27,1,m.floor[3]);for(const [x,y,v] of m.racks)for(let n=0;n<3;n++)block(x+(v?0:n*2),y+(v?n*2:0),v?1.2:1.85,v?1.85:1.2,6,m.railLight);
+ block(-5,0,floorPlan.maxX+6,floorPlan.deckY,1,m.floor[3]);block(0,floorPlan.deckY,floorPlan.deckWidth,floorPlan.maxY-floorPlan.deckY+1,3,'#586d73');for(const [x,y] of m.racks)for(let n=0;n<3;n++)block(x+n*2,y,1.85,1.2,6,m.railLight);
  block(...m.cage,1.7,1.1,4,'#b8e884');block(...m.belt,3.3,1.1,3,'#a0cae1');c.restore()
 }
 function chooseMap(){
- const body=show('maps',translate('Choose a map'),'map'),hint=document.createElement('p');hint.textContent=translate('Each map has its own saved shift. You can come back to your cart or box later.');body.append(hint);
+ const body=$('mapList');body.replaceChildren();const hint=document.createElement('p');hint.textContent=translate('Each map has its own saved shift. You can come back to your cart or box later.');body.append(hint);
  for(const m of layouts){const btn=document.createElement('button');btn.className='map-card'+(map.id===m.id?' selected':'');btn.innerHTML='<canvas width="160" height="82" aria-hidden="true"></canvas><span><strong></strong><small></small><b></b></span>';
  const v=m.id===map.id?state:sessions[m.id];btn.querySelector('strong').textContent=translate(m.name);btn.querySelector('small').textContent=translate(m.note);btn.querySelector('b').textContent=(m.id===map.id?translate('CURRENT MAP'):v?translate('RESUME SHIFT'):translate('START SHIFT'))+(v?' · '+shiftDone(v)+'/'+shiftGoal(v):'');overview(btn.querySelector('canvas'),m);body.append(btn);
- btn.onclick=()=>{if(map.id!==m.id){save();map=m;state=sessions[m.id]||fresh(m);fraction=0;lastAct=-1000;$('toast').className='';Warehouse.setLayout(m.id);Warehouse.restore(state.pos);render();save()}dialog.close()}
+ btn.onclick=()=>{if(map.id!==m.id){save();map=m;state=sessions[m.id]||fresh(m);fraction=0;lastAct=-1000;$('toast').className='';Warehouse.setLayout(m.id);Warehouse.restore(state.pos);render();save()}selectTab('gameTab');if(narrow.matches)setDock(false)}
  }
 }
 function openModal(kind){
  const help=kind==='help',done=isComplete(state);const body=show(kind,help?translate('How to play'):kind==='complete'?translate('Shift complete!'):translate('Shift stats'),help?'help':done?'check':'stats');
- if(help){body.insertAdjacentHTML('beforeend',`<ol><li>${translate('Show your pass to security, collect your scanner from the administrator, then choose a job. Each new day brings 10 to 30 boxes or carts.')}</li><li>${translate('Pick up the cart at Receiving. Follow the shelf code on the scanner and stock the matching item.')}</li><li>${translate('Pick every item on the order by matching its SKU, seal the box, and send it down the conveyor to Sorting.')}</li><li>${translate('Each correct item scan pays coins. Every 1,000 XP raises the rate by one coin, up to 10 coins per item.')}</li><li>${translate('On desktop, hold WASD or the arrow keys to move and press E to interact. On mobile, tap the map to walk and use the button beneath it to interact. The action button can also route you to your target.')}</li></ol>`)}
+ if(help){body.insertAdjacentHTML('beforeend',`<ol><li>${translate('Show your pass to security, collect your scanner from the administrator, then choose a job. Each new day brings 10 to 30 boxes or carts.')}</li><li>${translate('Pick up the cart at Receiving. Follow the shelf code on the scanner and stock the matching item.')}</li><li>${translate('Pick every item on the order by matching its SKU, seal the box, and send it down the conveyor to Sorting.')}</li><li>${translate('Each correct item scan pays coins. Every 1,000 XP raises the rate by one coin, up to 10 coins per item.')}</li><li>${translate('On desktop, hold WASD or the arrow keys to move and press E to interact. On mobile, tap the map to walk and use the button beneath it to interact. The action button can also route you to your target.')}</li><li>${translate('Hold Q or R to turn in place, or drag across the map to face that direction.')}</li></ol>`)}
  else{const acc=state.scans+state.errors?Math.round(state.scans*100/(state.scans+state.errors))+'%':'—';body.insertAdjacentHTML('beforeend',`<p>${translate(map.name)}${translate(' · Shift ')}${pad(state.number)}</p><dl><dt>${translate('Daily quota')}</dt><dd>${total()} / ${shiftGoal(state)}</dd>${state.plan.put.length?`<dt>${translate('Items stocked')}</dt><dd>${handledLines(state,'put').length} / ${state.plan.put.flat().length}</dd>`:''}${state.plan.pick.length?`<dt>${translate('Items picked')}</dt><dd>${handledLines(state,'pick').length} / ${state.plan.pick.flat().length}</dd><dt>${translate('Boxes dispatched')}</dt><dd>${state.pick.done} / ${state.plan.pick.length}</dd>`:''}<dt>${translate('Scan accuracy')}</dt><dd>${acc}</dd><dt>${translate('Shift time')}</dt><dd>${fmt(state.seconds)}</dd><dt>${translate('Coins')}</dt><dd>${career.coins}</dd><dt>${translate('Pay per item')}</dt><dd>${itemRate(career.xp)}</dd><dt>${translate('Experience')}</dt><dd>${state.xp} XP</dd></dl>`);if(state.history.length){const best=Math.min(...state.history.map(s=>s.seconds),...(done?[state.seconds]:[]));body.insertAdjacentHTML('beforeend',`<p class="fine">${translate('Best shift · ')}${fmt(best)}</p>`)}}
  const button=document.createElement('button');button.className='action';button.id='modalAction';button.textContent=done&&!help?translate('Start a new shift'):translate('Back to the floor');body.append(button);
  button.onclick=()=>{if(done&&!help){state=fresh(map,state.number+1,state.history.concat({seconds:state.seconds,xp:state.xp}).slice(-100),state.quota);fraction=0;Warehouse.setLayout(map.id);Warehouse.restore(state.pos);render();save()}dialog.close()}
@@ -228,39 +230,87 @@ function openBriefing(){
  body.insertAdjacentHTML('beforeend',`<p class="brief-lead">${translate('Show your pass to security, collect your scanner from the administrator, then choose a job. Each new day brings 10 to 30 boxes or carts.')}</p><div class="brief-controls"><p class="brief-pc"><strong>${translate('Move')}</strong> ${translate('WASD, arrow keys, or click the map.')} <strong>${translate('Interact')}</strong> ${translate('Press E or click the scanner button.')}</p><p class="brief-touch"><strong>${translate('Move')}</strong> ${translate('Tap a spot on the map.')} <strong>${translate('Interact')}</strong> ${translate('Use the button beneath the map.')}</p></div>`);
  const start=document.createElement('button');start.id='startShift';start.type='button';start.className='action';start.textContent=translate('Start shift');start.onclick=()=>dialog.close();body.append(start);start.focus({preventScroll:true});
 }
-function openSettings(){
- const body=show('settings',translate('Settings'),'settings');
- body.insertAdjacentHTML('beforeend','<label class="settings-language" for="languageSelect"><span data-text="Language"></span><select id="languageSelect"><option value="en" lang="en">English</option><option value="ru" lang="ru">Русский</option></select></label>');
- const selector=$('languageSelect');selector.value=gameLanguage;
- selector.onchange=()=>{
-  setGameLanguage(selector.value);translatePage();
-  $('dialogTitle').textContent=translate('Settings');$('toast').className='';
-  routeState='';Warehouse.refreshLabels();render();save();
- };
- translatePage();selector.focus({preventScroll:true});
+const tabPanes={gameTab:'paneTask',journalTab:'paneLog',statsTab:'paneStats',chooseMap:'paneMaps',settings:'paneSettings'};
+const narrow=matchMedia('(max-width: 760px)');
+function setDock(open){
+ $('scannerDock').hidden=!open;$('dockOpen').hidden=open;
+ $('game').dataset.docked=String(open);$('dockOpen').setAttribute('aria-expanded',String(open));
 }
-dialog.addEventListener('close',()=>{if(dialog.open)return;if(dialog.dataset.kind==='welcome'){seenWelcome=true;save()}Warehouse.pause(false);lastTime=performance.now();$('gameTab').classList.add('active');$('statsTab').classList.remove('active')});
-dialog.addEventListener('click',e=>{if(e.target===dialog){const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close()}});
-$('chooseMap').onclick=chooseMap;$('close').onclick=()=>dialog.close();$('help').onclick=()=>openModal('help');$('statsTab').onclick=()=>openModal('stats');$('gameTab').onclick=()=>{if(dialog.open)dialog.close();$('map').focus({preventScroll:true})};
+function selectTab(id){
+ if(dialog.open){dialog.dataset.keepDock='true';dialog.close()}
+ for(const [tab,pane] of Object.entries(tabPanes)){
+  const selected=tab===id;
+  $(tab).setAttribute('aria-selected',String(selected));$(tab).tabIndex=selected?0:-1;$(pane).hidden=!selected;
+ }
+ if(id==='chooseMap')chooseMap();
+ $('dockBody').scrollTop=0;
+}
+for(const tab of Object.keys(tabPanes)){
+ $(tab).onclick=()=>selectTab(tab);
+ $(tab).addEventListener('keydown',e=>{
+  const tabs=Object.keys(tabPanes),index=tabs.indexOf(tab);
+  const next=({ArrowRight:(index+1)%tabs.length,ArrowLeft:(index+tabs.length-1)%tabs.length,Home:0,End:tabs.length-1})[e.key];
+  if(next===undefined)return;
+  e.preventDefault();e.stopPropagation();selectTab(tabs[next]);$(tabs[next]).focus();
+ });
+}
+function renderDetails(){
+ const accuracy=state.scans+state.errors?Math.round(100*state.scans/(state.scans+state.errors))+'%':'—';
+ const rows=[['Items stocked',handledLines(state,'put').length],['Items picked',handledLines(state,'pick').length],['Boxes dispatched',state.pick.done],['Scan accuracy',accuracy]];
+ $('shiftDetails').innerHTML=rows.map(([label,value])=>'<dt>'+translate(label)+'</dt><dd>'+value+'</dd>').join('');
+}
+$('dockOpen').onclick=()=>{setDock(true);$('gameTab').focus()};
+$('dockClose').onclick=()=>{if(dialog.open)dialog.close();setDock(false);$('map').focus({preventScroll:true})};
+setDock(!narrow.matches);narrow.addEventListener('change',()=>setDock(dialog.open||!narrow.matches));selectTab('gameTab');
+$('languageSelect').value=gameLanguage;
+$('languageSelect').onchange=()=>{
+ setGameLanguage($('languageSelect').value);translatePage();refreshFullscreen();$('toast').className='';
+ routeState='';Warehouse.refreshLabels();render();save();
+};
+const nativeWindow=location.hostname==='aisle-relay.example' && window.chrome?.webview;
+let nativeFullscreen=false;
+if(nativeWindow){
+ nativeWindow.addEventListener('message',e=>{nativeFullscreen=e.data==='fullscreen-on';refreshFullscreen()});
+ nativeWindow.postMessage('fullscreen-status');
+}
+function refreshFullscreen(){
+ $('fullscreen').textContent=translate((nativeFullscreen||document.fullscreenElement)?'Exit full screen':'Full screen');
+}
+$('fullscreen').hidden=!nativeWindow&&!document.fullscreenEnabled;
+$('fullscreen').onclick=async()=>{
+ if(nativeWindow){nativeWindow.postMessage('fullscreen-toggle');return}
+ try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{say(translate('Full screen is unavailable.'),true)}
+};
+document.addEventListener('fullscreenchange',refreshFullscreen);
+dialog.addEventListener('close',()=>{
+ if(dialog.open)return;
+ if(dialog.dataset.kind==='welcome'){seenWelcome=true;save()}
+ $('dockBody').inert=false;Warehouse.pause(false);lastTime=performance.now();
+ if(narrow.matches&&dialog.dataset.kind!=='help'&&dialog.dataset.keepDock!=='true')setDock(false);
+ delete dialog.dataset.keepDock;
+});
+$('close').onclick=()=>dialog.close();$('help').onclick=()=>openModal('help');
 $('zoom').setAttribute('aria-pressed',Warehouse.zoomed());$('zoom').onclick=()=>$('zoom').setAttribute('aria-pressed',Warehouse.toggleZoom());
-$('settings').onclick=()=>{releaseKeys();openSettings()};
-$('action').onclick=act;$('mapAct').onclick=act;$('put').onclick=()=>switchMode('put');$('pick').onclick=()=>switchMode('pick');$('goto').onclick=go;
+$('action').onclick=act;$('mapAct').onclick=act;$('put').onclick=()=>switchMode('put');$('pick').onclick=()=>switchMode('pick');
 $('sound').onclick=()=>{sound=!sound;updateSound();if(sound)beep();save()};
-$('toggleLog').onclick=()=>{const b=$('toggleLog'),open=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',String(!open));$('entries').hidden=open};
 const movement={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right'};
-const held=new Set();
+const held=new Set(),turnKeys=new Set();
+function swivel(){Warehouse.setSwivel(Number(turnKeys.has('KeyR'))-Number(turnKeys.has('KeyQ')))}
 function moveFromKeys(){
  const directions=new Set([...held].map(k=>movement[k]));
  Warehouse.setDirection(Number(directions.has('right'))-Number(directions.has('left')),Number(directions.has('down'))-Number(directions.has('up')));
  refreshRoute();
 }
-function releaseKeys(){if(held.size){held.clear();moveFromKeys()}}
+function releaseKeys(){turnKeys.clear();swivel();if(held.size){held.clear();moveFromKeys()}}
 document.addEventListener('keydown',e=>{
- if(e.ctrlKey||e.altKey||e.metaKey||dialog.open)return;
+ if(nativeWindow && (e.key==='F11'||(e.key==='Escape'&&!dialog.open&&nativeFullscreen))){e.preventDefault();nativeWindow.postMessage('fullscreen-toggle');return}
+ if(dialog.open){if(e.key==='Escape'){e.preventDefault();dialog.close()}return}
+ if(e.ctrlKey||e.altKey||e.metaKey||e.target?.tagName==='SELECT')return;
+ if(e.code==='KeyQ'||e.code==='KeyR'){e.preventDefault();if(!e.repeat){turnKeys.add(e.code);swivel()}return}
  if(e.code==='KeyE'){e.preventDefault();if(!e.repeat)act();return}
  if(movement[e.code]&&!isComplete(state)){e.preventDefault();if(!held.has(e.code)){held.add(e.code);moveFromKeys()}}
 });
-document.addEventListener('keyup',e=>{if(held.delete(e.code))moveFromKeys()});
+document.addEventListener('keyup',e=>{if(turnKeys.delete(e.code))swivel();if(held.delete(e.code))moveFromKeys()});
 window.addEventListener('blur',releaseKeys);
 window.addEventListener('warehouse-arrive',()=>{save();refreshRoute()});window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{lastTime=performance.now();if(document.hidden){releaseKeys();save()}});
 Warehouse.setLayout(map.id);Warehouse.restore(state.pos);translatePage();render();setInterval(tick,300);if(!seenWelcome)openBriefing();

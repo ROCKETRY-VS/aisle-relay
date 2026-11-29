@@ -1,6 +1,9 @@
 'use strict';
 
 const russian = {
+  "Hold Q or R to turn in place, or drag across the map to face that direction.":"Удерживайте Q или R, чтобы поворачиваться на месте. Можно также провести по карте в нужную сторону.",
+  "Assignment":"Задание","Log":"Журнал","Maps":"Склады","Open scanner":"Открыть ТСД","Hide scanner":"Свернуть ТСД",
+  "Sound":"Звук","Full screen":"Во весь экран","Exit full screen":"Выйти из полного экрана","Full screen is unavailable.":"Полноэкранный режим недоступен.",
   "Items picked":"Подобрано товаров",
   "Each correct item scan pays coins. Every 1,000 XP raises the rate by one coin, up to 10 coins per item.":"За каждый верно отсканированный товар начисляются монеты. Каждые 1000 XP ставка растёт на одну монету, до 10 монет за товар.",
   "Map zoom":"Масштаб карты",

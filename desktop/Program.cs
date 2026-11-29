@@ -8,8 +8,8 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("Aisle Relay")]
 [assembly: AssemblyProduct("Aisle Relay")]
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 
 internal static class Program
 {
@@ -26,6 +26,31 @@ internal sealed class GameWindow : Form
 {
     private const string GameHost = "aisle-relay.example";
     private readonly WebView2 gameView;
+
+    private bool immersive;
+    private Rectangle windowBounds;
+    private FormWindowState previousState;
+
+    private void SetImmersive(bool enabled)
+    {
+        if (enabled == immersive) return;
+        if (enabled)
+        {
+            var screen = Screen.FromControl(this);
+            previousState = WindowState;
+            windowBounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            WindowState = FormWindowState.Normal;
+            FormBorderStyle = FormBorderStyle.None;
+            Bounds = screen.Bounds;
+        }
+        else
+        {
+            FormBorderStyle = FormBorderStyle.Sizable;
+            Bounds = windowBounds;
+            WindowState = previousState;
+        }
+        immersive = enabled;
+    }
 
     internal GameWindow()
     {
@@ -44,6 +69,7 @@ internal sealed class GameWindow : Form
     {
         try
         {
+            SetImmersive(true);
             string files = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "game");
             if (!File.Exists(Path.Combine(files, "index.html")))
                 throw new FileNotFoundException("Extract the entire Aisle Relay folder before starting the game.");
@@ -59,6 +85,16 @@ internal sealed class GameWindow : Form
             view.Settings.AreBrowserAcceleratorKeysEnabled = false;
             gameView.AllowExternalDrop = false;
             view.NewWindowRequested += (source, request) => request.Handled = true;
+            view.WebMessageReceived += (source, message) =>
+            {
+                Uri page;
+                if (!Uri.TryCreate(message.Source, UriKind.Absolute, out page)
+                    || page.Scheme != Uri.UriSchemeHttps || page.Host != GameHost) return;
+                string command = message.TryGetWebMessageAsString();
+                if (command == "fullscreen-toggle") SetImmersive(!immersive);
+                else if (command != "fullscreen-status") return;
+                view.PostWebMessageAsString(immersive ? "fullscreen-on" : "fullscreen-off");
+            };
             view.NavigationStarting += (source, request) =>
             {
                 Uri url;

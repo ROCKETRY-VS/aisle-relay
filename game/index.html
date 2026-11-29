@@ -6,42 +6,38 @@
 <meta name="description" content="Stock shelves, match SKUs, and ship orders in a hands-on warehouse simulator.">
 <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css">
 </head>
-<body>
-<header class="top"><div class="top-inner">
-<a href="#game" class="brand" data-label="Aisle Relay, go to game" aria-label="Aisle Relay, go to game"><span class="logo"><i data-icon="box"></i></span><strong>AISLE<span>RELAY</span></strong></a>
-<nav data-label="Navigation" aria-label="Navigation"><button id="gameTab" class="nav active"><i data-icon="game"></i><span data-text="Play">Play</span></button><button id="statsTab" class="nav"><i data-icon="stats"></i><span data-text="Stats">Stats</span></button></nav>
-<div class="top-right"><button id="settings" class="icon-btn" data-label="Settings" data-title="Settings" aria-label="Settings" title="Settings"><i data-icon="settings"></i></button><button id="sound" class="icon-btn" aria-label="Unmute" title="Unmute"><i data-icon="mute"></i></button><span class="divider"></span><span class="portrait"><canvas id="avatar" width="32" height="32" aria-hidden="true"></canvas></span><span class="user-name" data-text="Operator">Operator</span></div>
-</div></header>
-<main id="game">
-<div class="summary"><div><div class="eyebrow"><span class="green-dot"></span><span id="shiftName">SHIFT 01</span></div><h1>Aisle Relay</h1></div>
-<div class="metrics">
-<div class="metric"><i data-icon="clock"></i><div><small data-text="Shift time">Shift time</small><b id="time">00:00</b></div></div>
-<div class="metric"><i data-icon="checklist"></i><div><small data-text="Tasks">Tasks</small><b><span id="count">0</span><em id="goal"></em></b><progress id="shiftProgress" max="6" value="0" data-label="Shift progress" aria-label="Shift progress"></progress></div></div>
-<div class="metric"><i data-icon="basket"></i><div><small data-text="Coins">Coins</small><b id="coins">0</b><small id="rate"></small></div></div>
-<div class="metric"><i data-icon="bolt"></i><div><small data-text="Experience">Experience</small><b class="lime"><span id="xp">0</span><em class="lime"> XP</em></b></div></div>
-</div></div>
-<div class="workspace">
-<section class="map-panel" data-label="Warehouse map" aria-label="Warehouse map">
-<div class="map-head"><div class="panel-name"><i data-icon="map"></i><span data-text="Warehouse map">Warehouse map</span></div><button id="chooseMap" class="map-select" data-title="Choose a map" title="Choose a map"><span id="mapName">Central Depot</span><i data-icon="chevron"></i></button><button id="zoom" class="help" data-title="Map zoom" data-label="Map zoom" aria-label="Map zoom" title="Map zoom">±</button><button id="help" class="help" data-title="How to play" data-label="How to play" title="How to play" aria-label="How to play"><i data-icon="help"></i></button></div>
-<div class="world" id="world"><canvas id="map" data-label="Warehouse map. Use WASD, the arrow keys, or tap a destination to move." aria-label="Warehouse map. Use WASD, the arrow keys, or tap a destination to move." tabindex="0"></canvas>
+<body><main id="game" class="play-floor">
+<section class="map-panel" data-label="Warehouse map"><div class="world" id="world"><canvas id="map" data-label="Warehouse map. Use WASD, the arrow keys, or tap a destination to move." aria-label="Warehouse map. Use WASD, the arrow keys, or tap a destination to move." tabindex="0"></canvas>
+<div class="map-tools"><button id="zoom" data-title="Map zoom" data-label="Map zoom">±</button><button id="dockOpen" aria-controls="scannerDock" data-title="Open scanner"><i data-icon="scanner"></i><span data-text="TSD">TSD</span></button></div>
 <div class="world-top"><span id="mapObjective" class="map-objective"></span><span class="map-item" id="mapItem" hidden></span></div>
-<div class="world-bottom"><div class="legend"><span><b class="player-dot"></b><span data-text="You">You</span></span><span><b class="target-diamond"></b><span data-text="Target">Target</span></span></div><button id="mapAct" aria-label="Scanner action"><i data-icon="scan"></i><span>Scan</span></button><button id="goto"><i data-icon="route"></i>Go to target</button></div>
+<div class="world-bottom"><div class="legend"><span><b class="player-dot"></b><span data-text="You">You</span></span><span><b class="target-diamond"></b><span data-text="Target">Target</span></span></div><button id="mapAct" aria-label="Scanner action"><i data-icon="scan"></i><span>Scan</span></button></div>
 <div id="toast" role="status"></div>
 </div>
-<div class="controls"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span data-text="Move">Move</span><span class="control-div"></span><i data-icon="mouse"></i><span data-text="Click to move">Click to move</span><span class="control-div"></span><kbd>E</kbd><span data-text="Interact">Interact</span></div>
 </section>
-<aside class="terminal"><div class="terminal-head"><span class="terminal-icon"><i data-icon="scanner"></i></span><h2 data-text="Handheld Scanner">Handheld Scanner</h2><i class="signal" data-icon="signal"></i></div>
-<div class="terminal-inner"><div class="modes" data-label="Work mode" aria-label="Work mode"><button id="put" aria-pressed="true"><i data-icon="box"></i><span data-text="Stocking">Stocking</span></button><button id="pick" aria-pressed="false"><i data-icon="basket"></i><span data-text="Picking">Picking</span></button></div>
+<aside id="scannerDock" class="terminal" data-label="Handheld Scanner">
+<header class="dock-head"><span class="terminal-icon"><i data-icon="scanner"></i></span><div><strong data-text="Handheld Scanner">Handheld Scanner</strong><small id="shiftName"></small></div><button id="dockClose" data-title="Hide scanner" data-label="Hide scanner"><i data-icon="close"></i></button></header>
+<div class="dock-tabs" role="tablist" data-label="Navigation"><button id="gameTab" role="tab" aria-controls="paneTask" aria-selected="true" data-title="Assignment"><i data-icon="scanner"></i><span data-text="Assignment">Assignment</span></button><button id="journalTab" role="tab" aria-controls="paneLog" aria-selected="false" data-title="Log"><i data-icon="log"></i><span data-text="Log">Log</span></button><button id="statsTab" role="tab" aria-controls="paneStats" aria-selected="false" data-title="Stats"><i data-icon="stats"></i><span data-text="Stats">Stats</span></button><button id="chooseMap" role="tab" aria-controls="paneMaps" aria-selected="false" data-title="Maps"><i data-icon="map"></i><span data-text="Maps">Maps</span></button><button id="settings" role="tab" aria-controls="paneSettings" aria-selected="false" data-title="Settings"><i data-icon="settings"></i><span data-text="Settings">Settings</span></button></div>
+<div id="dockBody"><section role="tabpanel" aria-labelledby="gameTab" id="paneTask" class="terminal-inner"><div class="modes" data-label="Work mode" aria-label="Work mode"><button id="put" aria-pressed="true"><i data-icon="box"></i><span data-text="Stocking">Stocking</span></button><button id="pick" aria-pressed="false"><i data-icon="basket"></i><span data-text="Picking">Picking</span></button></div>
 <div class="task-counter"><span id="taskNo">TASK 01 / 03</span><span class="task-line"></span></div>
 <h3 id="taskTitle">Stock the item</h3><p class="intro" id="taskInfo"></p>
 <div class="product"><span class="product-art"><canvas id="thumb" width="56" height="56" aria-hidden="true"></canvas></span><div><strong id="productName"></strong><small id="sku"></small></div><span class="qty" id="qty">×1</span></div>
 <div class="readout"><i data-icon="scan"></i><div><small id="screenLabel"></small><strong id="screenCode"></strong></div><i class="barcode" aria-hidden="true"></i></div>
 <div class="steps"><div class="step-head"><span id="cargoTitle">CARGO</span><span id="stepCount"></span></div><div id="steps"></div></div>
 <p id="actionStatus" class="action-status" role="status" aria-atomic="true"></p>
-<button id="action" class="action" aria-describedby="actionStatus"><i data-icon="scan"></i><span>Scan item</span><kbd>E</kbd></button></div>
-</aside></div>
-<section class="journal"><button id="toggleLog" aria-expanded="true" aria-controls="entries"><i data-icon="log"></i><b data-text="Shift log">Shift log</b><span id="logCount">01</span><i class="chev" data-icon="chevron"></i></button><ol id="entries"></ol></section>
-</main>
-<dialog id="dialog" aria-labelledby="dialogTitle"><div class="modal-heading"><span class="terminal-icon"><i id="modalIcon" data-icon="stats"></i></span><button class="icon-btn" id="close" data-label="Close" aria-label="Close"><i data-icon="close"></i></button></div><div id="modalBody"></div></dialog>
-<script src="language.js"></script><script src="icons.js"></script><script src="layouts.js"></script><script src="items.js"></script><script src="jobs.js"></script><script src="world.js"></script><script src="game.js"></script>
+<button id="action" class="action" aria-describedby="actionStatus"><i data-icon="scan"></i><span>Scan item</span><kbd>E</kbd></button></section>
+<section id="paneLog" role="tabpanel" aria-labelledby="journalTab" hidden class="journal"><h2><span data-text="Shift log">Shift log</span> <small id="logCount"></small></h2><ol id="entries"></ol></section>
+<section id="paneStats" role="tabpanel" aria-labelledby="statsTab" hidden><h2 data-text="Shift stats">Shift stats</h2><div class="metrics">
+<div class="metric"><i data-icon="clock"></i><div><small data-text="Shift time">Shift time</small><b id="time">00:00</b></div></div>
+<div class="metric"><i data-icon="checklist"></i><div><small data-text="Tasks">Tasks</small><b><span id="count">0</span><em id="goal"></em></b><progress id="shiftProgress" max="6" value="0" data-label="Shift progress" aria-label="Shift progress"></progress></div></div>
+<div class="metric"><i data-icon="basket"></i><div><small data-text="Coins">Coins</small><b id="coins">0</b><small id="rate"></small></div></div>
+<div class="metric"><i data-icon="bolt"></i><div><small data-text="Experience">Experience</small><b class="lime"><span id="xp">0</span><em class="lime"> XP</em></b></div></div>
+</div><dl id="shiftDetails"></dl></section>
+<section id="paneMaps" role="tabpanel" aria-labelledby="chooseMap" hidden><h2 data-text="Choose a map">Choose a map</h2><div id="mapList"></div></section>
+<section id="paneSettings" role="tabpanel" aria-labelledby="settings" hidden><h2 data-text="Settings">Settings</h2>
+<label class="settings-language"><span data-text="Language">Language</span><select id="languageSelect"><option value="en" lang="en">English</option><option value="ru" lang="ru">Русский</option></select></label>
+<div class="device-setting"><span data-text="Sound">Sound</span><button id="sound"></button></div>
+<button class="device-button" id="fullscreen" data-text="Full screen">Full screen</button>
+<button class="device-button" id="help" data-text="How to play">How to play</button></section></div>
+<dialog id="dialog" aria-labelledby="dialogTitle"><div class="modal-heading"><span class="terminal-icon"><i id="modalIcon" data-icon="stats"></i></span><button class="icon-btn" id="close" data-label="Close" aria-label="Close"><i data-icon="close"></i></button></div><div id="modalBody"></div></dialog></aside></main>
+<script src="language.js"></script><script src="icons.js"></script><script src="layouts.js"></script><script src="items.js"></script><script src="jobs.js"></script><script src="figures.js"></script><script src="world.js"></script><script src="game.js"></script>
 </body></html>
