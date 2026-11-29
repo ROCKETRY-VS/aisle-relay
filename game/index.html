@@ -16,12 +16,13 @@
 <div class="summary"><div><div class="eyebrow"><span class="green-dot"></span><span id="shiftName">SHIFT 01</span></div><h1>Aisle Relay</h1></div>
 <div class="metrics">
 <div class="metric"><i data-icon="clock"></i><div><small data-text="Shift time">Shift time</small><b id="time">00:00</b></div></div>
-<div class="metric"><i data-icon="checklist"></i><div><small data-text="Tasks">Tasks</small><b><span id="count">0</span><em> / 6</em></b><progress id="shiftProgress" max="6" value="0" data-label="Shift progress" aria-label="Shift progress"></progress></div></div>
+<div class="metric"><i data-icon="checklist"></i><div><small data-text="Tasks">Tasks</small><b><span id="count">0</span><em id="goal"></em></b><progress id="shiftProgress" max="6" value="0" data-label="Shift progress" aria-label="Shift progress"></progress></div></div>
+<div class="metric"><i data-icon="basket"></i><div><small data-text="Coins">Coins</small><b id="coins">0</b><small id="rate"></small></div></div>
 <div class="metric"><i data-icon="bolt"></i><div><small data-text="Experience">Experience</small><b class="lime"><span id="xp">0</span><em class="lime"> XP</em></b></div></div>
 </div></div>
 <div class="workspace">
 <section class="map-panel" data-label="Warehouse map" aria-label="Warehouse map">
-<div class="map-head"><div class="panel-name"><i data-icon="map"></i><span data-text="Warehouse map">Warehouse map</span></div><button id="chooseMap" class="map-select" data-title="Choose a map" title="Choose a map"><span id="mapName">Central Depot</span><i data-icon="chevron"></i></button><button id="help" class="help" data-title="How to play" data-label="How to play" title="How to play" aria-label="How to play"><i data-icon="help"></i></button></div>
+<div class="map-head"><div class="panel-name"><i data-icon="map"></i><span data-text="Warehouse map">Warehouse map</span></div><button id="chooseMap" class="map-select" data-title="Choose a map" title="Choose a map"><span id="mapName">Central Depot</span><i data-icon="chevron"></i></button><button id="zoom" class="help" data-title="Map zoom" data-label="Map zoom" aria-label="Map zoom" title="Map zoom">±</button><button id="help" class="help" data-title="How to play" data-label="How to play" title="How to play" aria-label="How to play"><i data-icon="help"></i></button></div>
 <div class="world" id="world"><canvas id="map" data-label="Warehouse map. Use WASD, the arrow keys, or tap a destination to move." aria-label="Warehouse map. Use WASD, the arrow keys, or tap a destination to move." tabindex="0"></canvas>
 <div class="world-top"><span id="mapObjective" class="map-objective"></span><span class="map-item" id="mapItem" hidden></span></div>
 <div class="world-bottom"><div class="legend"><span><b class="player-dot"></b><span data-text="You">You</span></span><span><b class="target-diamond"></b><span data-text="Target">Target</span></span></div><button id="mapAct" aria-label="Scanner action"><i data-icon="scan"></i><span>Scan</span></button><button id="goto"><i data-icon="route"></i>Go to target</button></div>

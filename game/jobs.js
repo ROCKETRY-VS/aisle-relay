@@ -3,22 +3,29 @@
 const stockableItems = Goods.filter(item => item.cell).map(item => item.id);
 const pickableItems = stockableItems.filter(id => baseStock[Goods[id].cell].includes(id));
 
-function makePlan(number, mapIndex) {
-  let seed = (Math.imul(number, 0x7feb352d) ^ (mapIndex + 1)) >>> 0;
-  function shuffle(values) {
-    const shuffled = values.slice();
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const j = Math.floor(seed / 0x100000000 * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
-    return shuffled;
-  }
-  function queue(pool) {
-    return shuffle([1,2,3,4,5]).slice(0,3).map(count => shuffle(pool).slice(0,count));
-  }
-  return {put:queue(stockableItems),pick:queue(pickableItems)};
+function dailyQuota(previous) {
+  const choices = Array.from({length:21}, (_, i) => i+10).filter(n => n !== previous);
+  return choices[Math.floor(Math.random() * choices.length)];
 }
+
+function makeQueue(kind, quota) {
+  const pool = kind === 'put' ? stockableItems : pickableItems;
+  return Array.from({length:quota}, () => {
+    const items = pool.slice(), count = 1 + Math.floor(Math.random()*5);
+    for (let i=0; i<count; i++) {
+      const j = i + Math.floor(Math.random()*(items.length-i));
+      [items[i],items[j]] = [items[j],items[i]];
+    }
+    return items.slice(0,count);
+  });
+}
+
+function shiftDone(s) {
+  return (s.plan.put.length===1 ? handledLines(s,'put').length : s.put.done) + s.pick.done;
+}
+const shiftGoal = s => s.quota ?? 6;
+const isComplete = s => shiftDone(s) === shiftGoal(s);
+const itemRate = xp => 2 + Math.min(8, Math.floor(xp/1000));
 
 function migrateShift(shift, mapIndex) {
   const expanded = shift.assortment === 'expanded';
@@ -56,7 +63,14 @@ function shelfStock(shift, cell, stocked, picked) {
 }
 
 function validWorkload(shift) {
-  if (!shift.plan || ![1,3].includes(shift.plan.put?.length) || shift.plan.pick?.length!==3) return false;
+  if (!Array.isArray(shift.plan?.put) || !Array.isArray(shift.plan?.pick)) return false;
+  if (shift.stage !== undefined) {
+    if (!['security','desk','role','work'].includes(shift.stage) || !Number.isInteger(shift.quota) || shift.quota<10 || shift.quota>30) return false;
+    for (const kind of ['pick','put']) {
+      const required = shift.stage==='work' && shift.mode===kind ? shift.quota : 0;
+      if (shift.plan[kind].length!==required) return false;
+    }
+  } else if (![1,3].includes(shift.plan.put.length) || shift.plan.pick.length!==3) return false;
   if (shift.plan.put.length===1&&shift.plan.put[0]?.length!==3) return false;
   return ['put','pick'].every(kind=>{
     const jobs=shift.plan[kind], progress=shift[kind];

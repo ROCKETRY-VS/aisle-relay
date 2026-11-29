@@ -24,11 +24,27 @@ const Goods=[
  ['Electrical Tape','810 315','D-02','cable','#e4a05f'],
  ['Sketchbook','395 426','E-01','book','#d2ac76'],
  ['Camp Canteen','658 241','E-03','bottle','#80b9db'],
- ['Ruler Set','819 527','E-02','tools','#ae9cdd']
+ ['Ruler Set','819 527','E-02','tools','#ae9cdd'],
+ ['Travel Speaker','476 304','F-01','speaker','#f2a88b'],
+ ['Reading Light','915 136','F-02','lamp','#93bea6'],
+ ['Drawing Pencils','640 821','F-03','pens','#aea0e3'],
+ ['Water Flask','658 319','G-01','bottle','#91bbdb'],
+ ['Field Journal','392 481','G-02','book','#d7af86'],
+ ['Pocket Camera','731 582','G-03','camera','#a4ceb7'],
+ ['Compact Charger','517 963','H-01','power','#e7ae67'],
+ ['Tea Mug','620 932','H-02','mug','#d69aaf'],
+ ['Precision Tools','812 512','H-03','tools','#afcab7'],
+ ['Rain Umbrella','369 428','I-01','umbrella','#94a3d2'],
+ ['Picnic Box','158 614','I-02','lunch','#d3b675'],
+ ['Audio Cable','472 814','I-03','cable','#c7a7c7']
 ].map(([name,sku,cell,shape,color],id)=>({id,name,sku,cell,shape,color}));
 const Orders=[[3,4],[5,6],[7,8]];
 const expandedOrders=[[13,16],[14,17],[15,18]];
 const baseStock={
+ 'F-01':[25,3,10], 'F-02':[26,2,6], 'F-03':[27,8,3],
+ 'G-01':[28,14,23], 'G-02':[29,7,22], 'G-03':[30,16,8],
+ 'H-01':[31,6,13], 'H-02':[32,1,10], 'H-03':[33,17,24],
+ 'I-01':[34,18,28], 'I-02':[35,5,20], 'I-03':[36,13,19],
  'A-01':[8,12,1,5],'A-02':[9,6,3],'A-03':[5,1,10,8],
  'B-01':[8,9,4],'B-02':[6,11,5,7],'B-03':[4,11,2,0],
  'C-01':[3,7,12,2],'C-02':[7,12,3,10],'C-03':[10,5,6],
@@ -45,6 +61,10 @@ function drawItem(canvas,item){
  rect(9,39,31,2,'#18212c55');
  const a=item.color;
  switch(item.shape){
+ case 'pass':
+  rect(6,10,36,27,mid);rect(7,11,34,6,a);rect(9,19,10,13,'#b4c8d0');rect(12,21,4,4,dark);rect(10,26,8,4,mid);rect(22,21,15,2,light);rect(22,26,11,2,light);break;
+ case 'scanner':
+  rect(13,5,23,37,dark);rect(15,8,19,17,a);rect(18,12,13,2,mid);rect(18,17,8,2,mid);for(let y=29;y<39;y+=4)for(let x=17;x<33;x+=5)rect(x,y,3,2,light);break;
  case 'cable':
   c.strokeStyle=dark;c.lineWidth=7;c.beginPath();c.ellipse(22,25,11,10,0,0,Math.PI*2);c.stroke();
   c.strokeStyle=a;c.lineWidth=4;c.stroke();rect(31,25,4,11,a);rect(30,33,6,5,mid);rect(31,38,4,3,light);break;

@@ -1,44 +1,58 @@
 'use strict';
 (()=>{
-const $=id=>document.getElementById(id),saveKey='warehouse-shift-v3';
+const $=id=>document.getElementById(id),saveKey='warehouse-shift-v4';
 const pad=n=>String(n).padStart(2,'0'),fmt=n=>(n>=3600?Math.floor(n/3600)+':':'')+pad(Math.floor(n/60)%60)+':'+pad(n%60);
-const fresh=(map,number=1,history=[])=>({number,plan:makePlan(number,layouts.indexOf(map)),mode:'put',put:{done:0,line:0,loaded:false},pick:{done:0,line:0,sealed:false},seconds:0,errors:0,scans:0,xp:0,pos:{x:map.receive[0],y:map.receive[1]},logs:[{t:0,key:'Your shift has started. The first cart is waiting at Receiving.'}],history});
+const fresh=(map,number=1,history=[],previousQuota)=>({number,quota:dailyQuota(previousQuota),stage:'security',plan:{put:[],pick:[]},mode:'put',put:{done:0,line:0,loaded:false},pick:{done:0,line:0,sealed:false},seconds:0,errors:0,scans:0,xp:0,pos:{...entrance},logs:[{t:0,key:'Show your pass at the security checkpoint.'}],history});
 const sessions={};let map=layouts[0],sound=false,seenWelcome=false;
 const valid=s=>s&&['put','pick'].includes(s.mode)&&Number.isSafeInteger(s.number)&&s.number>0&&['seconds','errors','scans','xp'].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&Array.isArray(s.logs)&&Array.isArray(s.history);
 const validLegacy=s=>valid(s)&&[s.put,s.pick].every((p,i)=>p&&Number.isInteger(p.done)&&p.done>=0&&p.done<=3&&Number.isInteger(p.phase)&&p.phase>=0&&p.phase<=(i?3:1));
 function loadSave(key){try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
-const latest=loadSave(saveKey),previous=loadSave('warehouse-shift-v2'),original=loadSave('warehouse-shift-v1');
-const settings=latest?.version===3?latest:previous?.version===2?previous:original?.version===1?original:{};
+const latest=loadSave(saveKey),v3=loadSave('warehouse-shift-v3'),previous=loadSave('warehouse-shift-v2'),original=loadSave('warehouse-shift-v1');
+const settings=latest?.version===4?latest:v3?.version===3?v3:previous?.version===2?previous:original?.version===1?original:{};
 map=layouts.find(m=>m.id===settings.active)||map;sound=!!settings.sound;seenWelcome=settings.seenWelcome===true;
 for(const [i,m] of layouts.entries()){
- const saved=latest?.version===3?latest.maps?.[m.id]:null;
+ const saved=latest?.version===4?latest.maps?.[m.id]:v3?.maps?.[m.id];
  const legacy=previous?.version===2?previous.maps?.[m.id]:i===0&&original?.version===1?original:null;
  const shift=valid(saved)&&validWorkload(saved)?saved:validLegacy(legacy)?migrateShift(legacy,i):null;
  if(shift){
   shift.logs=shift.logs.filter(entry=>Number.isFinite(entry?.t)&&(typeof entry.key==='string'||typeof entry.txt==='string'));
   shift.history=shift.history.filter(entry=>Number.isFinite(entry?.seconds)&&entry.seconds>=0);
-  if(shift[shift.mode].done===shift.plan[shift.mode].length)shift.mode=shift.mode==='put'?'pick':'put';
-  sessions[m.id]=shift;
+  if(!shift.stage&&shift[shift.mode].done===shift.plan[shift.mode].length)shift.mode=shift.mode==='put'?'pick':'put';
+  sessions[m.id]=!shift.stage&&!shift.scans&&!shift.xp&&!shiftDone(shift)&&!shift.put.loaded&&!shift.pick.line ? fresh(m,shift.number,shift.history) : shift;
  }
 }
+const career = {
+ coins: Number.isSafeInteger(latest?.career?.coins) ? latest.career.coins : 0,
+ xp: Number.isSafeInteger(latest?.career?.xp) ? latest.career.xp : Object.values(sessions).reduce((sum,s)=>sum+s.xp+s.history.reduce((n,h)=>n+(Number.isSafeInteger(h.xp)?h.xp:0),0),0)
+};
 let state=sessions[map.id]||fresh(map),audio=null,toastHandle,lastAct=-1000,lastTime=performance.now(),fraction=0,lastSave=lastTime,routeState='';
-const dialog=$('dialog'),shiftDone=s=>(s.plan.put.length===1?handledLines(s,'put').length:s.put.done)+s.pick.done,total=()=>shiftDone(state);
-function save(){state.pos=Warehouse.position();sessions[map.id]=state;try{localStorage.setItem(saveKey,JSON.stringify({version:3,active:map.id,sound,seenWelcome,maps:sessions}))}catch{}}
+const dialog=$('dialog'),total=()=>shiftDone(state);
+function save(){state.pos=Warehouse.position();sessions[map.id]=state;try{localStorage.setItem(saveKey,JSON.stringify({version:4,career,active:map.id,sound,seenWelcome,maps:sessions}))}catch{}}
 function beep(ok=true){if(!sound)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});const t=audio.currentTime;for(const [i,f] of (ok?[680,990]:[230,180]).entries()){const tone=audio.createOscillator(),gain=audio.createGain();tone.frequency.value=f;gain.gain.setValueAtTime(.001,t+i*.07);gain.gain.exponentialRampToValueAtTime(.055,t+i*.07+.01);gain.gain.exponentialRampToValueAtTime(.001,t+i*.07+.09);tone.connect(gain).connect(audio.destination);tone.start(t+i*.07);tone.stop(t+i*.07+.1)}}catch{}}
 function say(txt,warn=false){const el=$('toast');el.textContent=txt;el.className=warn?'show warn':'show';clearTimeout(toastHandle);toastHandle=setTimeout(()=>el.className='',2500)}
 function log(key, values, warn=false){
  const entry={t:state.seconds,key,values,warn};state.logs.unshift(entry);state.logs=state.logs.slice(0,80);drawLog();return logText(entry)
 }
 function logText(entry){
- if(entry.key){const suffix=entry.values?.xp?' · +'+entry.values.xp+' XP':'';return translate(entry.key,entry.values)+suffix}
+ if(entry.key){const suffix=entry.values?.xp?' · +'+entry.values.xp+' XP':'';return translate(entry.key,entry.values)+suffix+(entry.values?.pay?' · '+translate('+{pay} coins',entry.values):'')}
  return translateOldLog(entry.txt);
 }
 function drawLog(){$('logCount').textContent=pad(state.logs.length);const list=$('entries');list.replaceChildren();for(const entry of state.logs){const li=document.createElement('li'),time=document.createElement('time'),txt=document.createElement('span');time.textContent=fmt(entry.t);txt.textContent=logText(entry);li.className=entry.warn?'warning':'';li.append(time,txt);list.append(li)}}
 const jobItems=kind=>jobLines(state,kind).map(id=>Goods[id]);
-const orderNo=()=>String(1040+state.number*10+state.pick.done+100*layouts.indexOf(map));
-const cartNo=()=>pad(state.plan.put.length===1?state.number:(state.number-1)*3+state.put.done+1);
+const orderNo=()=>String(state.quota ? state.number+'-'+pad(state.pick.done+1) : 1040+state.number*10+state.pick.done+100*layouts.indexOf(map));
+const cartNo=()=>pad(state.plan.put.length===1?state.number:state.quota ? state.put.done+1 : (state.number-1)*3+state.put.done+1);
 function task(){
- if(total()===6)return {kind:'done',title:translate('Shift complete'),info:translate('The shelves are stocked and three boxes are on their way to Sorting.'),action:translate('Shift results'),code:'6 / 6',label:translate('Tasks completed'),art:boxItem,name:translate('All orders shipped'),sub:translate('Shift ')+pad(state.number)};
+ if(state.stage && state.stage!=='work'){
+  const steps={
+   security:['Security','Show your pass at the security checkpoint.','Show pass','Staff pass'],
+   desk:['Scanner desk','Give the administrator your pass in exchange for a handheld scanner.','Exchange pass','Staff pass'],
+   role:['Choose your assignment','Choose stocking carts or picking boxes for this shift.','Choose assignment','Handheld Scanner']
+  };
+  const [title,info,action,name]=steps[state.stage];
+  return {kind:state.stage,target:state.stage==='role'?null:state.stage,title:translate(title),info:translate(info),action:translate(action),name:translate(name),
+   art:state.stage==='role'?{shape:'scanner',color:'#a4ce92'}:{shape:'pass',color:'#8ebcd4'},sub:translate('Shift ')+pad(state.number),label:translate('Daily quota'),code:String(state.quota)};
+ }
+ if(isComplete(state))return {kind:'done',title:translate('Shift complete'),info:translate('Daily quota complete.'),action:translate('Shift results'),code:total()+' / '+shiftGoal(state),label:translate('Tasks completed'),art:boxItem,name:translate('Daily quota complete.'),sub:translate('Shift ')+pad(state.number)};
  if(state.mode==='put'){
   const items=jobItems('put'),i=state.put.line,item=items[i],hasCage=state.put.loaded;
   return {kind:hasCage?'place':'receive',target:hasCage?item.cell:'receive',item,load:hasCage?items.length-i:false,quantity:hasCage?1:items.length,
@@ -81,9 +95,13 @@ function refreshRoute(t=task()){
  $('actionStatus').textContent=isMoving?translate('Follow the highlighted route.'):needsRoute?translate('Get to the target first.'):canScan?translate('You’re at the target.'):'';
 }
 function paintCargo(t){
+ if(state.stage && state.stage!=='work'){
+  $('cargoTitle').textContent=translate('Check-in');$('stepCount').textContent=({security:'1 / 3',desk:'2 / 3',role:'3 / 3'})[state.stage];
+  $('steps').textContent=translate('Security → Scanner desk → Assignment');return;
+ }
  const put=state.mode==='put',done=state[state.mode].line,items=jobItems(state.mode),holder=$('steps');holder.replaceChildren();
  $('cargoTitle').textContent=put?translate('CART CONTENTS'):translate('BOX #')+orderNo();$('stepCount').textContent=put?translate('{count} of {total} left',{count:items.length-done,total:items.length}):translate('{count} of {total} picked',{count:done,total:items.length});
- if(t.kind==='done'){$('cargoTitle').textContent=translate('SHIPPING');$('stepCount').textContent=translate('3 of 3');holder.textContent=translate('All boxes dispatched to Sorting');return}
+ if(t.kind==='done'){$('cargoTitle').textContent=translate('Shift results');$('stepCount').textContent=t.code;holder.textContent=translate('Daily quota complete.');return}
  for(const [i,item] of items.entries()){
   if(put&&i<done)continue;const row=document.createElement('div'),tag=document.createElement('b'),name=document.createElement('span');
   row.className='cargo-row '+(i<done?'cargo-done':i===done?'cargo-current':'');tag.innerHTML=i<done?icon('check'):icon(put?'box':'basket');name.textContent=put||i<done?translate(item.name):translate('Item ')+(i+1)+' · '+(i===done?translate('picking'):translate('pending'));row.append(tag,name);holder.append(row)
@@ -91,21 +109,29 @@ function paintCargo(t){
 }
 function render(){
  const t=task(),put=state.mode==='put';$('mapName').textContent=translate(map.name);$('shiftName').textContent=translate('SHIFT ')+pad(state.number)+(t.kind==='done'?translate(' · COMPLETE'):'');
- $('time').textContent=fmt(state.seconds);$('count').textContent=total();$('shiftProgress').value=total();$('xp').textContent=state.xp;
- for(const m of ['put','pick']){$(m).setAttribute('aria-pressed',String(state.mode===m));$(m).title=translate('{count} of {total} tasks complete',{count:state[m].done,total:state.plan[m].length})}
- $('taskNo').textContent=t.kind==='done'?translate('SHIFT RESULTS'):put?translate('STOCKING · CART ')+cartNo():translate('PICKING · ORDER #')+orderNo();
+ $('time').textContent=fmt(state.seconds);$('count').textContent=total();$('goal').textContent=' / '+shiftGoal(state);$('shiftProgress').max=shiftGoal(state);$('shiftProgress').value=total();$('xp').textContent=career.xp;
+ $('coins').textContent=career.coins;$('rate').textContent=translate('{rate} per item',{rate:itemRate(career.xp)});
+ Warehouse.setAccess(state.stage!=='security');
+ for(const m of ['put','pick']){$(m).disabled=!!state.stage && (state.stage==='work'?m!==state.mode:state.stage!=='role');$(m).setAttribute('aria-pressed',String((!state.stage||state.stage==='work')&&state.mode===m));$(m).title=state.stage==='role'?translate(m==='put'?'Carts assigned: {count}':'Boxes assigned: {count}',{count:state.quota}):translate('{count} of {total} tasks complete',{count:state[m].done,total:state.plan[m].length})}
+ $('taskNo').textContent=t.kind==='done'?translate('SHIFT RESULTS'):state.stage&&state.stage!=='work'?translate('Check-in'):put?translate('STOCKING · CART ')+cartNo():translate('PICKING · ORDER #')+orderNo();
  $('taskTitle').textContent=t.title;$('taskInfo').textContent=t.info;$('screenLabel').textContent=t.label;$('screenCode').textContent=t.code;
  $('productName').textContent=t.name;$('sku').textContent=t.sub;$('qty').textContent=t.quantity?'×'+t.quantity:'';drawItem($('thumb'),t.art);paintCargo(t);
  $('mapItem').hidden=t.kind!=='pick'&&t.kind!=='place';
  $('mapItem').textContent=t.item?`${translate(t.item.name)} · SKU ${t.item.sku}`:'';
  Warehouse.setTarget(t.target||null,t.load);syncStock();refreshRoute(t);updateSound();drawLog()
 }
-function switchMode(m){if(m===state.mode||dialog.open)return;if(state[m].done===state.plan[m].length){say(translate('That part of the shift is complete.'));return}state.mode=m;log(m==='put'?'Scanner switched to stocking.':'Scanner switched to picking.');render();save()}
+function assign(m){
+ if(state.stage!=='role')return;
+ state.plan[m]=makeQueue(m,state.quota);state.mode=m;state.stage='work';
+ if(dialog.open)dialog.close();
+ say(log(m==='put'?'Carts assigned: {count}':'Boxes assigned: {count}',{count:state.quota}));render();save();
+}
+function switchMode(m){if(dialog.open)return;if(state.stage==='role'){assign(m);return}if(state.stage||m===state.mode)return;if(state[m].done===state.plan[m].length){say(translate('That part of the shift is complete.'));return}state.mode=m;log(m==='put'?'Scanner switched to stocking.':'Scanner switched to picking.');render();save()}
 function success(){state.scans++;beep();Warehouse.scan()}
 function advanceJob(kind){
  const progress=state[kind];progress.done++;progress.line=0;
  if(kind==='put')progress.loaded=false;else progress.sealed=false;
- if(total()===6){log('Shift complete. All six tasks are done.');return}
+ if(isComplete(state)){log('Daily quota complete.');return}
  if(progress.done===state.plan[kind].length){
   state.mode=kind==='put'?'pick':'put';log(state.mode==='pick'?'New jobs assigned for picking.':'New jobs assigned for stocking.');return;
  }
@@ -119,13 +145,24 @@ function act(){
   if(Warehouse.moving())return;
   if(!Warehouse.near()){go();return}
  }
+ if(t.kind==='security'||t.kind==='desk'){
+  state.stage=t.kind==='security'?'desk':'role';beep();
+  say(log(t.kind==='security'?'Pass checked. Head to the scanner desk.':'Pass exchanged. Choose your assignment.'));render();save();return;
+ }
+ if(t.kind==='role'){
+  const body=show('role',t.title,'scanner');
+  for(const [kind,label] of [['put','Stocking'],['pick','Picking']]){
+   const button=document.createElement('button');button.className='action';button.textContent=translate(label)+' · '+state.quota;
+   button.onclick=()=>assign(kind);body.append(button);
+  }return;
+ }
  if(t.kind==='pick'||t.kind==='place'){chooseItem(t);return}
  if(t.kind==='pack'){state.pick.sealed=true;beep();log('Box #{order} sealed. Head to the conveyor.',{order:orderNo()});say(translate('Box sealed'));render();save();return}
- success();
+ if(state.stage){beep();Warehouse.scan()}else success();
  if(t.kind==='receive'){
   state.put.loaded=true;log('Cart collected · items: {count}. First shelf: {cell}.',{count:t.quantity,cell:t.item.cell});say(translate('Cart collected'));
  }else if(t.kind==='ship'){
-  Warehouse.dispatch();state.xp+=150;say(log('Box #{order} sent to Sorting',{order:orderNo(),xp:150}));advanceJob('pick');
+  Warehouse.dispatch();const xp=state.stage?0:150;career.xp+=xp;state.xp+=xp;say(log('Box #{order} sent to Sorting',{order:orderNo(),xp}));advanceJob('pick');
  }
  render();save();
 }
@@ -152,41 +189,43 @@ function chooseItem(t){
   btn.onclick=()=>{if(!dialog.open||dialog.dataset.kind!=='items'||task().item?.id!==t.item.id)return;
    if(item.sku!==t.item.sku){const values={actual:item.sku,expected:t.item.sku};state.errors++;beep(false);feedback.textContent=translate('SKU {actual} doesn’t match. Look for {expected}.',values);btn.classList.add('mismatch');log('Scan mismatch: {actual} instead of {expected}.',values,true);save();return}
    success();dialog.close();
-   if(pick){state.pick.line++;say(log('{item} packed · {count} / {total}',{item:item.name,count:state.pick.line,total:jobLines(state,'pick').length}))}
+   const pay=itemRate(career.xp),xp=state.stage?25:pick?0:100;
+   career.coins+=pay;career.xp+=xp;state.xp+=xp;
+   if(pick){state.pick.line++;say(log('{item} packed · {count} / {total}',{item:item.name,pay,xp,count:state.pick.line,total:jobLines(state,'pick').length}))}
    else{
-    state.put.line++;state.xp+=100;say(log('{item} stocked on shelf {cell}',{item:item.name,cell:item.cell,xp:100}));
+    state.put.line++;say(log('{item} stocked on shelf {cell}',{item:item.name,cell:item.cell,pay,xp}));
     if(state.put.line===jobLines(state,'put').length)advanceJob('put');
    }
    render();save();
   }
  }body.append(feedback)
 }
-function tick(){refreshRoute();const now=performance.now(),dt=now-lastTime;lastTime=now;if(!document.hidden&&(!dialog.open||dialog.dataset.kind==='items')&&total()<6){fraction+=Math.min(dt,1500);while(fraction>=1000){state.seconds++;fraction-=1000}$('time').textContent=fmt(state.seconds)}if(now-lastSave>5000){save();lastSave=now}}
+function tick(){refreshRoute();const now=performance.now(),dt=now-lastTime;lastTime=now;if(!document.hidden&&(!dialog.open||dialog.dataset.kind==='items')&&!isComplete(state)){fraction+=Math.min(dt,1500);while(fraction>=1000){state.seconds++;fraction-=1000}$('time').textContent=fmt(state.seconds)}if(now-lastSave>5000){save();lastSave=now}}
 function overview(canvas,m){
- const c=canvas.getContext('2d');c.clearRect(0,0,160,82);c.save();c.translate(77,8);
- const point=(x,y,z=0)=>[(x-y)*3.4,(x+y)*1.78-z];
+ const c=canvas.getContext('2d');c.clearRect(0,0,160,82);c.save();c.translate(82,14);
+ const point=(x,y,z=0)=>[(x-y)*2.8,(x+y)*1.35-z];
  const poly=(pts,col)=>{c.fillStyle=col;c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill()};
  function block(x,y,w,d,h,color){const A=point(x,y,h),B=point(x+w,y,h),C=point(x+w,y+d,h),D=point(x,y+d,h);poly([D,C,point(x+w,y+d),point(x,y+d)],'#506477');poly([B,C,point(x+w,y+d),point(x+w,y)],'#384654');poly([A,B,C,D],color)}
- block(0,0,21,19,1,m.floor[3]);for(const [x,y,v] of m.racks.slice(0,5))for(let n=0;n<3;n++)block(x+(v?0:n*2),y+(v?n*2:0),v?1.2:1.85,v?1.85:1.2,6,m.railLight);
+ block(-5,0,26,27,1,m.floor[3]);for(const [x,y,v] of m.racks)for(let n=0;n<3;n++)block(x+(v?0:n*2),y+(v?n*2:0),v?1.2:1.85,v?1.85:1.2,6,m.railLight);
  block(...m.cage,1.7,1.1,4,'#b8e884');block(...m.belt,3.3,1.1,3,'#a0cae1');c.restore()
 }
 function chooseMap(){
  const body=show('maps',translate('Choose a map'),'map'),hint=document.createElement('p');hint.textContent=translate('Each map has its own saved shift. You can come back to your cart or box later.');body.append(hint);
  for(const m of layouts){const btn=document.createElement('button');btn.className='map-card'+(map.id===m.id?' selected':'');btn.innerHTML='<canvas width="160" height="82" aria-hidden="true"></canvas><span><strong></strong><small></small><b></b></span>';
- const v=m.id===map.id?state:sessions[m.id];btn.querySelector('strong').textContent=translate(m.name);btn.querySelector('small').textContent=translate(m.note);btn.querySelector('b').textContent=(m.id===map.id?translate('CURRENT MAP'):v?translate('RESUME SHIFT'):translate('START SHIFT'))+(v?' · '+shiftDone(v)+'/6':'');overview(btn.querySelector('canvas'),m);body.append(btn);
+ const v=m.id===map.id?state:sessions[m.id];btn.querySelector('strong').textContent=translate(m.name);btn.querySelector('small').textContent=translate(m.note);btn.querySelector('b').textContent=(m.id===map.id?translate('CURRENT MAP'):v?translate('RESUME SHIFT'):translate('START SHIFT'))+(v?' · '+shiftDone(v)+'/'+shiftGoal(v):'');overview(btn.querySelector('canvas'),m);body.append(btn);
  btn.onclick=()=>{if(map.id!==m.id){save();map=m;state=sessions[m.id]||fresh(m);fraction=0;lastAct=-1000;$('toast').className='';Warehouse.setLayout(m.id);Warehouse.restore(state.pos);render();save()}dialog.close()}
  }
 }
 function openModal(kind){
- const help=kind==='help',done=total()===6;const body=show(kind,help?translate('How to play'):kind==='complete'?translate('Shift complete!'):translate('Shift stats'),help?'help':done?'check':'stats');
- if(help){body.insertAdjacentHTML('beforeend',`<ol><li>${translate('Pick up the cart at Receiving. Follow the shelf code on the scanner and stock the matching item.')}</li><li>${translate('Pick every item on the order by matching its SKU, seal the box, and send it down the conveyor to Sorting.')}</li><li>${translate('On desktop, hold WASD or the arrow keys to move and press E to interact. On mobile, tap the map to walk and use the button beneath it to interact. The action button can also route you to your target.')}</li></ol>`)}
- else{const acc=state.scans+state.errors?Math.round(state.scans*100/(state.scans+state.errors))+'%':'—';body.insertAdjacentHTML('beforeend',`<p>${translate(map.name)}${translate(' · Shift ')}${pad(state.number)}</p><dl><dt>${translate('Items stocked')}</dt><dd>${handledLines(state,'put').length} / ${state.plan.put.flat().length}</dd><dt>${translate('Boxes dispatched')}</dt><dd>${state.pick.done} / ${state.plan.pick.length}</dd><dt>${translate('Scan accuracy')}</dt><dd>${acc}</dd><dt>${translate('Shift time')}</dt><dd>${fmt(state.seconds)}</dd><dt>${translate('Experience')}</dt><dd>${state.xp} XP</dd></dl>`);if(state.history.length){const best=Math.min(...state.history.map(s=>s.seconds),...(done?[state.seconds]:[]));body.insertAdjacentHTML('beforeend',`<p class="fine">${translate('Best shift · ')}${fmt(best)}</p>`)}}
+ const help=kind==='help',done=isComplete(state);const body=show(kind,help?translate('How to play'):kind==='complete'?translate('Shift complete!'):translate('Shift stats'),help?'help':done?'check':'stats');
+ if(help){body.insertAdjacentHTML('beforeend',`<ol><li>${translate('Show your pass to security, collect your scanner from the administrator, then choose a job. Each new day brings 10 to 30 boxes or carts.')}</li><li>${translate('Pick up the cart at Receiving. Follow the shelf code on the scanner and stock the matching item.')}</li><li>${translate('Pick every item on the order by matching its SKU, seal the box, and send it down the conveyor to Sorting.')}</li><li>${translate('Each correct item scan pays coins. Every 1,000 XP raises the rate by one coin, up to 10 coins per item.')}</li><li>${translate('On desktop, hold WASD or the arrow keys to move and press E to interact. On mobile, tap the map to walk and use the button beneath it to interact. The action button can also route you to your target.')}</li></ol>`)}
+ else{const acc=state.scans+state.errors?Math.round(state.scans*100/(state.scans+state.errors))+'%':'—';body.insertAdjacentHTML('beforeend',`<p>${translate(map.name)}${translate(' · Shift ')}${pad(state.number)}</p><dl><dt>${translate('Daily quota')}</dt><dd>${total()} / ${shiftGoal(state)}</dd>${state.plan.put.length?`<dt>${translate('Items stocked')}</dt><dd>${handledLines(state,'put').length} / ${state.plan.put.flat().length}</dd>`:''}${state.plan.pick.length?`<dt>${translate('Items picked')}</dt><dd>${handledLines(state,'pick').length} / ${state.plan.pick.flat().length}</dd><dt>${translate('Boxes dispatched')}</dt><dd>${state.pick.done} / ${state.plan.pick.length}</dd>`:''}<dt>${translate('Scan accuracy')}</dt><dd>${acc}</dd><dt>${translate('Shift time')}</dt><dd>${fmt(state.seconds)}</dd><dt>${translate('Coins')}</dt><dd>${career.coins}</dd><dt>${translate('Pay per item')}</dt><dd>${itemRate(career.xp)}</dd><dt>${translate('Experience')}</dt><dd>${state.xp} XP</dd></dl>`);if(state.history.length){const best=Math.min(...state.history.map(s=>s.seconds),...(done?[state.seconds]:[]));body.insertAdjacentHTML('beforeend',`<p class="fine">${translate('Best shift · ')}${fmt(best)}</p>`)}}
  const button=document.createElement('button');button.className='action';button.id='modalAction';button.textContent=done&&!help?translate('Start a new shift'):translate('Back to the floor');body.append(button);
- button.onclick=()=>{if(done&&!help){state=fresh(map,state.number+1,state.history.concat({seconds:state.seconds,xp:state.xp}).slice(-100));fraction=0;Warehouse.setLayout(map.id);Warehouse.restore(state.pos);render();save()}dialog.close()}
+ button.onclick=()=>{if(done&&!help){state=fresh(map,state.number+1,state.history.concat({seconds:state.seconds,xp:state.xp}).slice(-100),state.quota);fraction=0;Warehouse.setLayout(map.id);Warehouse.restore(state.pos);render();save()}dialog.close()}
 }
 function openBriefing(){
  const body=show('welcome','Aisle Relay','box');
- body.insertAdjacentHTML('beforeend',`<p class="brief-lead">${translate('Your shift starts at Receiving. Stock the shelves, scan the right items, and send three orders to Sorting.')}</p><div class="brief-controls"><p class="brief-pc"><strong>${translate('Move')}</strong> ${translate('WASD, arrow keys, or click the map.')} <strong>${translate('Interact')}</strong> ${translate('Press E or click the scanner button.')}</p><p class="brief-touch"><strong>${translate('Move')}</strong> ${translate('Tap a spot on the map.')} <strong>${translate('Interact')}</strong> ${translate('Use the button beneath the map.')}</p></div>`);
+ body.insertAdjacentHTML('beforeend',`<p class="brief-lead">${translate('Show your pass to security, collect your scanner from the administrator, then choose a job. Each new day brings 10 to 30 boxes or carts.')}</p><div class="brief-controls"><p class="brief-pc"><strong>${translate('Move')}</strong> ${translate('WASD, arrow keys, or click the map.')} <strong>${translate('Interact')}</strong> ${translate('Press E or click the scanner button.')}</p><p class="brief-touch"><strong>${translate('Move')}</strong> ${translate('Tap a spot on the map.')} <strong>${translate('Interact')}</strong> ${translate('Use the button beneath the map.')}</p></div>`);
  const start=document.createElement('button');start.id='startShift';start.type='button';start.className='action';start.textContent=translate('Start shift');start.onclick=()=>dialog.close();body.append(start);start.focus({preventScroll:true});
 }
 function openSettings(){
@@ -203,6 +242,7 @@ function openSettings(){
 dialog.addEventListener('close',()=>{if(dialog.open)return;if(dialog.dataset.kind==='welcome'){seenWelcome=true;save()}Warehouse.pause(false);lastTime=performance.now();$('gameTab').classList.add('active');$('statsTab').classList.remove('active')});
 dialog.addEventListener('click',e=>{if(e.target===dialog){const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close()}});
 $('chooseMap').onclick=chooseMap;$('close').onclick=()=>dialog.close();$('help').onclick=()=>openModal('help');$('statsTab').onclick=()=>openModal('stats');$('gameTab').onclick=()=>{if(dialog.open)dialog.close();$('map').focus({preventScroll:true})};
+$('zoom').setAttribute('aria-pressed',Warehouse.zoomed());$('zoom').onclick=()=>$('zoom').setAttribute('aria-pressed',Warehouse.toggleZoom());
 $('settings').onclick=()=>{releaseKeys();openSettings()};
 $('action').onclick=act;$('mapAct').onclick=act;$('put').onclick=()=>switchMode('put');$('pick').onclick=()=>switchMode('pick');$('goto').onclick=go;
 $('sound').onclick=()=>{sound=!sound;updateSound();if(sound)beep();save()};
@@ -218,7 +258,7 @@ function releaseKeys(){if(held.size){held.clear();moveFromKeys()}}
 document.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.altKey||e.metaKey||dialog.open)return;
  if(e.code==='KeyE'){e.preventDefault();if(!e.repeat)act();return}
- if(movement[e.code]&&total()<6){e.preventDefault();if(!held.has(e.code)){held.add(e.code);moveFromKeys()}}
+ if(movement[e.code]&&!isComplete(state)){e.preventDefault();if(!held.has(e.code)){held.add(e.code);moveFromKeys()}}
 });
 document.addEventListener('keyup',e=>{if(held.delete(e.code))moveFromKeys()});
 window.addEventListener('blur',releaseKeys);

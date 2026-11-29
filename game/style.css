@@ -91,3 +91,8 @@ dialog{max-height:calc(100dvh - 20px);overscroll-behavior:contain}
  .product-art{width:35px;height:35px}.product-art canvas{width:32px;height:32px}.readout{margin-top:6px}
  .action-status{margin-top:3px}.journal{margin-top:10px}
 }
+
+.modes button:disabled{opacity:.5}.modes button:disabled[aria-pressed=true]{opacity:1}
+#coins,#rate{color:#efd187}#rate{font-size:.68rem}
+#zoom{font-size:1rem;font-weight:700}
+@media(max-width:580px){.metrics .metric{padding:0 5px;gap:3px}.metrics .metric>i{display:none}.metric em{white-space:nowrap}}

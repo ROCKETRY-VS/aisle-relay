@@ -1,6 +1,6 @@
 # Aisle Relay
 
-A small isometric warehouse simulator. Every new shift brings three stocking carts and three customer orders with one to five products each. Scan the right SKUs, stock the shelves, pack orders, and send boxes down the conveyor to Sorting. Three warehouses keep separate shift progress.
+An isometric warehouse simulator in English and Russian. Check in with security, trade your staff pass for a scanner at Receiving, and choose to stock carts or pick orders. Each game day assigns 10–30 carts or boxes. Earn coins for each correct item scan as your experience raises your pay. Three warehouses share one wallet and keep separate shift progress.
 
 ## Play on Windows
 

@@ -13,15 +13,21 @@ function yface(x,y,d,z,h,c){poly([project(x,y,z),project(x,y+d,z),project(x,y+d,
 function cube(x,y,z,w,d,h,top,front,side){xface(x,y+d,w,z,h,front);yface(x+w,y,d,z,h,side);plate(x,y,w,d,z+h,top)}
 function noise(x,y,k=0){const n=Math.sin(x*178.17+y*93.29+k*31.76)*7542.83;return n-Math.floor(n)}
 function stamp(txt,x,y,z,size,color,side='x'){const p=project(x,y,z);g.save();g.translate(...p);g.transform(1,side==='x'?.5:-.5,0,1,0,0);g.font='bold '+size+'px monospace';g.fillStyle=color;if(mirrorLettering){g.scale(-1,1);g.textAlign='right'}g.fillText(txt,0,0);g.restore()}
-function floorText(txt,x,y,size){g.save();g.translate(...project(x,y,.3));g.transform(1,.5,-.77,.4,0,0);g.font='bold '+size+'px monospace';g.fillStyle='#bac9c1';g.globalAlpha=.63;g.fillText(txt,0,0);g.restore()}
+function floorText(txt,x,y,size,z=0){g.save();g.translate(...project(x,y,z+.3));g.transform(1,.5,-.77,.4,0,0);g.font='bold '+size+'px monospace';g.fillStyle='#bac9c1';g.globalAlpha=.63;g.fillText(txt,0,0);g.restore()}
 function outline(x,y,w,d,z,color,th=.055){plate(x,y,w,th,z,color);plate(x,y+d-th,w,th,z,color);plate(x,y,th,d,z,color);plate(x+w-th,y,th,d,z,color)}
 let layout=layouts[0],shelves=[],mirrorLettering=false,cageAtDock=0,conveyor,parcels=[];
-const maxX=20,maxY=18,parcelTravel=4400;
+const maxX=24,maxY=26,parcelTravel=5200;
+let gateOpen=false,crew=[],staffParcels=[],simTime=0;
+const deckZ=(x,y)=>y>=19&&x>=0&&x<21?18:y>=17&&y<19&&x>=8&&x<11?(y-17)*9:0;
+const groundPoint=(x,y,z=0)=>project(x,y,z+deckZ(x,y));
 const locations={};
 const solids=[],objects=[];
 let placed=new Set(),taken=new Set(),shipped=0,flashStart=-2000;
 function block(x,y,w,d){solids.push({x,y,w,d})}
-function solid(x,y){return x<0||x>maxX||y<0||y>maxY||solids.some(b=>x+.5>b.x&&x+.5<b.x+b.w&&y+.5>b.y&&y+.5<b.y+b.d)}
+function solid(x,y){if(x < -5)return x < -11 || y<4 || y>6 || (!gateOpen && x===-6);
+ if(y>=19 && (x<0 || x>20))return true;
+ if(y===18 && (x<8 || x>10))return true;
+ return x>maxX||y<0||y>maxY||solids.some(b=>x+.5>b.x&&x+.5<b.x+b.w&&y+.5>b.y&&y+.5<b.y+b.d)}
 // A sprite cache keeps the shelves and cartons crisp while the character is moving.
 function add(x,y,depth,paint,region){const spr=document.createElement('canvas');spr.width=310;spr.height=210;
 function repaint(){const old=g;g=spr.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,spr.width,spr.height);g.translate(66,138);paint();g=old}repaint();objects.push({x,y,depth,spr,region,repaint})}
@@ -61,7 +67,7 @@ function tote(x,y,z,w,d){cube(x,y,z,w,d,14,'#528ad0','#3974b8','#2b5688');plate(
 function belt(x,y,direction){
  const start=x+(direction===1?.6:2.65),end=start+direction*9.2;
  const left=Math.min(start,end)-.52,length=Math.abs(end-start)+1.04;
- const gate=end-direction*2,roomX=direction===1?gate:gate-3.45;
+ const gate=end-direction*2,roomX=direction===1?gate:gate-4.2;
  conveyor={start,end,y,gate,roomX,direction};
  block(left,y,length,1.05);
  for(let x=left;x<left+length-.01;x+=1.28){
@@ -74,6 +80,17 @@ function belt(x,y,direction){
   },{x,y,w:width,d:1.05,h:23,key:'ship'});
  }
  const partition=gate-.1,roomY=y-1.65;
+ for(let j=0;j<4;j++){
+  const wallX=roomX+j*1.05;
+  block(wallX,roomY,1.05,.22);
+  add(wallX,roomY,wallX+roomY+.7,()=>{
+   cube(0,0,0,1.05,.22,40,'#84acb6','#456576','#334c60');
+   xface(.06,.23,.93,12,21,'#78a6af');xface(.09,.24,.87,14,17,'#43636c');
+   xface(.02,.24,1.01,5,3,'#d3ad68');
+   if(j===0)stamp('S-01',.1,.25,15,7,'#cce4dd');
+  });
+ }
+
  for(const [offset,depth] of [[0,1.62],[2.75,1.65]]){
   block(partition,roomY+offset,.3,depth);
   add(partition,roomY+offset,partition+roomY+offset+depth+.3,()=>{
@@ -85,6 +102,10 @@ function belt(x,y,direction){
   cube(0,0,32,.3,1.17,15,'#8bb4c5','#506e82','#5f8294');
   for(let d=0;d<1.1;d+=.21)plate(.015,d,.25,.105,47.1,'#edc478');
  });
+ for(let i=0;i<2;i++){
+  const px=roomX+.17+i*1.8,py=y-1.10;
+  block(px,py,1.8,1.35);add(px,py,px+py+.2,()=>pallet(0,0,0,1.80,1.35));
+ }
  palletStack(direction===1?end-.25:end-.73,y+1.55);
 }
 
@@ -108,21 +129,64 @@ for(let j=0;j<6;j++)xface(x,-2.425,1.8,6+j*10,1,'#52616d');if(i%2===0){cube(x,-2
 xface(6,-2.41,4.65,20,27,'#263f38');xface(6,-2.40,4.65,44,3,'#9bc577');stamp('AISLE RELAY',6.24,-2.39,26,18,'#eef7db');
 for(let k=0;k<3;k++){let x=11+k*3.4;xface(x,-2.40,2.93,1,48,'#333e49');for(let j=0;j<11;j++)xface(x+.08,-2.38,2.75,3+j*4,2,'#63737c');xface(x+1,-2.37,.82,51,11,'#ccab66');stamp('0'+(k+1),x+1.08,-2.36,53,9,'#3c403e')}
 }
+function staffCounter(x,y,guard){
+ const key=guard?'security':'desk';
+ block(x,y,2.15,1.45);
+ add(x,y,x+y+2.2,()=>{
+  cube(0,0,0,2.15,.15,43,'#82a6b2','#475f70','#364c5d');
+  xface(.05,.16,2.05,30,11,guard?'#40576a':'#346561');
+  stamp(guard?translate('GATE'):translate('TSD'),.16,.18,32,9,'#f7e1a3');
+  const [a,b]=project(.95,.65);
+  worker(g,a,b,0,null,guard?'guard':'admin');
+  cube(0,.90,0,2.15,.56,15,'#a5b5b6','#536b7a','#394f62');
+  cube(1.6,.95,15,.30,.24,6,'#a7daa2','#384f5b','#263745');
+  if(!guard)for(let i=0;i<3;i++)cube(.16+i*.33,1.13,15,.19,.22,2,'#b1dba8','#203e49','#243841');
+ },{x,y,w:2.15,d:1.46,h:44,key});
+}
+function checkpoint(){
+ staffCounter(-7.7,2.6,true);staffCounter(-4.45,3.1,false);
+ for(const y of [3.82,7.02]){
+  for(let x=-11;x<-5;x+=1.25)add(x,y,x+y+.6,()=>{
+   cube(0,0,0,.10,.10,21,'#adc0bb','#7996a0','#597183');
+   for(const h of [8,17])cube(0,0,h,1.25,.06,2,'#9baeb4','#6b8595','#58717e');
+  });
+ }
+ add(-6,4,-1.9,()=>{
+  cube(0,0,0,.32,.4,19,'#92b6b9','#52778b','#3c596b');
+  cube(.03,.06,19,.24,.24,3,gateOpen?'#93eab0':'#f2a46e','#4d6667','#465459');
+  if(!gateOpen)for(let i=0;i<8;i++)cube(.1,.40+i*.32,13,.11,.32,3,i%2?'#d99561':'#f1d7ae','#ab926f','#837564');
+ },{x:-6,y:4,w:.32,d:2.9,h:22,key:'security'});
+}
+function mezzanine(){
+ cube(0,19,0,21,8,18,'#566c73','#40555e','#334952');
+ for(let x=0;x<21;x++){
+  for(let y=19;y<27;y++)outline(x,y,1,1,18,'#617980',.025);
+  if(x%2===0 && (x<8||x>=11)){
+   cube(x,19,18,.07,.07,10,'#c7a769','#a58b53','#827044');
+   cube(x,19,27,Math.min(2,21-x),.07,1.5,'#ddbe77','#b69a60','#8f774c');
+  }
+ }
+ for(let n=0;n<8;n++)cube(8,17+n*.25,0,3,.25,2+n*2,'#858e87','#67797b','#506169');
+ floorText(translate('MEZZANINE'),2,23,14,18);
+}
 function paintGround(){
 const colors=layout.floor;
 for(let a=-23;a<38;a++)for(let b=-22;b<38;b++){const n=noise(a,b);plate(a,b,1.015,1.015,-1,colors[Math.floor(n*colors.length)]);if((a%3===0)&&b%3===0){line(project(a,b,-.1),project(a+3,b,-.1),'#36444e',1);line(project(a,b,-.1),project(a,b+3,-.1),'#38464f',1)}
 if(n>.77)line(project(a+.15,b+.16,-.1),project(a+.47,b+.15,-.1),'#62707a66');if(n<.25){let p=project(a+.4,b+.38);rect(...p,2,1,'#63707b88')}}
 const [cx,cy]=layout.cage,[bx,by]=layout.belt;
-const footprints=shelves.map(s=>[s.x-.23,s.y-.23,s.vertical?1.55:6.59,s.vertical?6.59:1.55]);
+plate(-11,4,6,3,0,'#52646d');outline(-11,4,6,3,.01,'#bdab7c');
+ plate(-5,2,4.8,7.4,0,'#486460');outline(-5,2,4.8,7.4,.01,'#91a88c');
+ mezzanine();
+ const footprints=shelves.map(s=>[s.x-.23,s.y-.23,s.vertical?1.55:6.59,s.vertical?6.59:1.55]);
 const [beltLeft,beltRight]=[conveyor.start,conveyor.end].sort((a,b)=>a-b);
 footprints.push([cx-.25,cy-.25,2.35,1.85],[beltLeft-.71,by-.28,beltRight-beltLeft+1.42,1.63]);
-for(const [x,y,w,d] of footprints){plate(x,y,w,d,0,'#414c55');outline(x,y,w,d,0,layout.line,.07)}
-plate(conveyor.roomX,by-1.65,3.45,4.43,.02,'#314e5a');
-outline(conveyor.roomX,by-1.65,3.45,4.43,.03,'#78aebd',.09);
+for(const [x,y,w,d] of footprints){const z=deckZ(x,y);plate(x,y,w,d,z,'#414c55');outline(x,y,w,d,z,layout.line,.07)}
+plate(conveyor.roomX,by-1.65,4.2,4.43,.02,'#314e5a');
+outline(conveyor.roomX,by-1.65,4.2,4.43,.03,'#78aebd',.09);
 for(let x=-20;x<32;x+=1.25){plate(x,layout.lane,.72,.085,0,'#b4beae');plate(x,layout.lane-.15,.75,.025,0,'#65716c')}
 for(let i=0;i<7;i++){plate(cx-.24+i*.32,cy+1.6,.15,.24,.05,layout.line);plate(bx-.24+i*.49,by-.5,.24,.18,.05,layout.line)}
 for(const x of [1.7,10.4]){poly([[0,.16],[.6,.16],[.6,0],[1,.36],[.6,.72],[.6,.55],[0,.55]].map(([a,b])=>project(x+a,layout.lane-.7+b,.05)),'#98a39e')}
-floorText(translate('RECEIVING'),cx-.4,cy+2.3,11);floorText(translate('CONVEYOR'),bx+.12,by+1.9,11);
+floorText(translate('SORTING CENTER'),conveyor.roomX+.1,by+2.35,9);floorText(translate('RECEIVING'),cx-.4,cy+2.3,11);floorText(translate('CONVEYOR'),bx+.12,by+1.9,11);
 for(const [x,y] of [[1,7],[10,10.6],[8,14.6],[-3,9.2],[16,6]]){plate(x,y,1.06,.47,0,'#34414b');for(let i=0;i<9;i++)plate(x+.07+i*.115,y+.05,.04,.36,.01,'#65717a')}
 for(const o of objects){if(o.region){const r=o.region;plate(r.x+.35,r.y+.08,r.w+.24,r.d+.41,.03,'#303c47')}}
 building();
@@ -131,16 +195,32 @@ let ratio=1,offX=330,offY=30,bg,frameTime=0,target='receive',player={x:6,y:10},p
 const media=matchMedia('(prefers-reduced-motion: reduce)');
 function resize(){const w=Math.round(canvas.clientWidth),h=Math.round(canvas.clientHeight);if(!w||!h||!conveyor)return;
 const pixel=.96;canvas.width=Math.round(w*pixel);canvas.height=Math.round(h*pixel);
-const [roomX]=project(conveyor.end,conveyor.y+.5);
-const left=Math.min(-560,roomX-112),right=Math.max(610,roomX+112);
-ratio=Math.min(canvas.width/(right-left),canvas.height/666);
-offX=(canvas.width-(left+right)*ratio)/2;offY=(canvas.height-666*ratio)/2+96*ratio;
-bg=document.createElement('canvas');bg.width=canvas.width;bg.height=canvas.height;g=bg.getContext('2d');g.fillStyle='#46525c';g.fillRect(0,0,bg.width,bg.height);g.setTransform(ratio,0,0,ratio,offX,offY);paintGround();g=screen}
-function worker(c,a,b,phase,load){const old=g;g=c;const r=(x,y,w,h,col)=>rect(a+x,b+y,w,h,col);
+const left=-845,right=770,top=-192,bottom=756;
+ const fit=Math.min(canvas.width/(right-left),canvas.height/(bottom-top));
+ ratio=closeView?Math.max(fit,Math.min(1.05,canvas.width/510)):fit;
+ bg=document.createElement('canvas');bg.width=Math.ceil((right-left)*ratio);bg.height=Math.ceil((bottom-top)*ratio);
+ g=bg.getContext('2d');g.fillStyle='#46525c';g.fillRect(0,0,bg.width,bg.height);g.setTransform(ratio,0,0,ratio,-left*ratio,-top*ratio);paintGround();g=screen;
+ camera(player.x,player.y);
+}
+let closeView=matchMedia('(max-width: 740px)').matches;
+function camera(px,py){
+ const [x,y]=groundPoint(px+.5,py+.5);
+ function offset(size,scene,center){
+  return size>=scene?(size-scene)/2:Math.max(size-scene,Math.min(0,size/2-center));
+ }
+ offX=offset(canvas.width,bg.width,(x+845)*ratio)+845*ratio;
+ offY=offset(canvas.height,bg.height,(y+192-20)*ratio)+192*ratio;
+}
+function worker(c,a,b,phase,load,role){
+const old=g;g=c;const r=(x,y,w,h,col)=>rect(a+x,b+y,w,h,col);
 const d=phase?Math.round(Math.sin(phase)*2):0;
 r(-6,-7,5,7+d,'#222e3c');r(1,-7,5,7-d,'#202c3b');r(-8,-2+d,7,3,'#151f28');r(1,-2-d,7,3,'#151f28');
 r(-6,-14,12,9,'#334f6c');r(-5,-9,4,4,'#456280');r(-8,-24,15,12,'#245888');r(-9,-22,4,9,'#478ebe');r(5,-23,4,9,'#275f90');r(-9,-14,4,4,'#d19d76');r(6,-15,4,4,'#e2ad83');
 r(-5,-24,3,12,'#f5ab4e');r(2,-24,3,12,'#ef9440');r(-6,-17,12,2,'#ffdf8d');r(-1,-25,4,3,'#c7906e');r(-5,-32,11,8,'#e8b38a');r(-6,-31,3,6,'#765749');r(2,-30,2,2,'#43434c');r(5,-29,2,3,'#e7a67a');r(-4,-34,11,4,'#236eae');r(-3,-37,8,4,'#408dcc');r(-1,-36,5,1,'#71b5e2');r(-5,-33,15,2,'#25557c');
+if(role){
+ const tint={admin:'#9acfb9',guard:'#a1adbb',pick:'#cc97b7',put:'#dfc269'}[role];
+ r(-5,-24,3,12,tint);r(2,-24,3,12,tint);r(-5,-36,10,4,tint);
+}
 if(load==='box'||load==='open-box'){r(1,-20,10,8,'#c29261');r(1,-21,10,2,'#e0b383');if(load==='box')r(5,-21,2,5,'#eed4a5');else{r(2,-22,8,2,'#654b3d');r(-1,-23,4,2,'#e3b481');r(10,-23,4,2,'#d8a879')}r(8,-15,3,3,'#e3b284')}
 g=old}
 function drawAvatar(){const c=document.getElementById('avatar').getContext('2d');c.save();c.scale(1.4,1.4);worker(c,11,40,0,false);c.restore()}
@@ -159,23 +239,26 @@ function setLayout(id){
  layout=layouts.find(m=>m.id===id)||layouts[0];shelves=[];solids.length=0;objects.length=0;
  for(const k of Object.keys(locations))delete locations[k];
  placed=new Set();taken=new Set();shipped=0;cageAtDock=0;parcels=[];
- path=[];next=null;hover=null;carried=false;target=null;direction={x:0,y:0};
+ gateOpen=true;simTime=0;crew=[];staffParcels=[];path=[];next=null;hover=null;carried=false;target=null;direction={x:0,y:0};
  const [cx,cy]=layout.cage,[bx,by]=layout.belt;
+ locations.security={name:'Security',x:-8,y:5,mark:[-7,3.5,47]};
+ locations.desk={name:'Scanner desk',x:-3,y:5,mark:[-3.5,4,47]};
+ checkpoint();palletStack(-4.4,0.5);
  locations.receive={name:'Cart',x:layout.receive[0],y:layout.receive[1],mark:[cx+.7,cy+.4,39]};
  locations.ship={name:'Conveyor',x:layout.ship[0],y:layout.ship[1],mark:[bx+1.65,by+.5,32]};
  for(const [i,[x,y,vertical]] of layout.racks.entries()){
-  const id='ABCDEFG'[i],s={x,y,vertical,id,seed:3+i*9};shelves.push(s);
-  if(i<5)for(let n=0;n<3;n++){const code=id+'-0'+(n+1),mx=x+(vertical?.5:n*2.02+1),my=y+(vertical?n*2.02+1:.5);
-   locations[code]={name:code,x:vertical?Math.ceil(x+1.05):Math.floor(mx),y:vertical?Math.floor(my):Math.ceil(y+1.05),mark:[mx,my,82]}}
+  const id='ABCDEFGHI'[i],s={x,y,vertical,id,seed:3+i*9};shelves.push(s);
+  for(let n=0;n<3;n++){const code=id+'-0'+(n+1),mx=x+(vertical?.5:n*2.02+1),my=y+(vertical?n*2.02+1:.5);
+   locations[code]={name:code,x:vertical?Math.ceil(x+1.05):Math.floor(mx),y:vertical?Math.floor(my):Math.ceil(y+1.05),mark:[mx,my,82+deckZ(mx,my)]}}
   rack(s)
  }
  block(cx,cy,1.5,1.04);add(cx,cy,cx+cy+1.3,()=>{if(cageAtDock)drawCage(cageAtDock)},{x:cx,y:cy,w:1.5,d:1.04,h:36,key:'receive'});
  layout.pallets.forEach(([x,y])=>palletStack(x,y));belt(bx,by,layout.beltDirection);forklift(...layout.fork);cart(...layout.cart);bollard(cx-.15,cy-.15);bollard(bx-.12,by-.15);
- player={x:layout.receive[0],y:layout.receive[1]};resize()
+ player={...entrance};
+ createCrew();resize()
 }
-function walkTo(x,y,reach=0){
- if(paused)return false;
- const start=next?next.to:player,key=(a,b)=>a+','+b;
+function route(start,x,y,reach=0){
+ const key=(a,b)=>a+','+b;
  const queue=[{x:start.x,y:start.y,prev:null}],visited=new Set([key(start.x,start.y)]);
  let found=null,best=null,bestDistance=Infinity;
  for(let i=0;i<queue.length;i++){
@@ -189,9 +272,44 @@ function walkTo(x,y,reach=0){
   }
  }
  const end=found||(!reach&&best);
- if(!end)return false;
+ if(!end)return null;
  const out=[];for(let p=end;p.prev;p=p.prev)out.push({x:p.x,y:p.y});
- direction={x:0,y:0};path=out.reverse();return true;
+ return out.reverse();
+}
+function walkTo(x,y,reach=0){
+ if(paused)return false;
+ const steps=route(next?next.to:player,x,y,reach);
+ if(!steps)return false;
+ direction={x:0,y:0};path=steps;return true;
+}
+function createCrew(){
+ const tours=[
+  ['put',['receive','F-02','H-03']],['pick',['ship','B-02','G-01']],
+  ['put',['receive','E-01','C-02']],['pick',['ship','I-02','A-03']]
+ ];
+ for(const [i,[role,stops]] of tours.entries()){
+  const first=locations[stops[1]],start=route({x:-2,y:8},first.x,first.y,1)?.at(-1);
+  if(start)crew.push({role,stops,index:1,pos:start,steps:[],next:null,wait:600+i*540,loaded:role==='put'});
+ }
+}
+function moveCrew(elapsed){
+ simTime+=elapsed;
+ for(const n of crew){
+  if(n.wait>0){n.wait-=elapsed;continue}
+  if(!n.next && !n.steps.length){
+   n.loaded=n.role==='put'?n.index!==2:n.index!==0;
+   n.index=(n.index+1)%n.stops.length;
+   const stop=locations[n.stops[n.index]];
+   n.steps=route(n.pos,stop.x,stop.y,1)||[];
+   if(!n.steps.length){n.wait=1000;continue}
+  }
+  if(!n.next){n.next=n.steps.shift();n.f=0}
+  n.f=Math.min(1,n.f+elapsed/320);
+  if(n.f>=1){n.pos=n.next;n.next=null;if(!n.steps.length){
+   n.wait=1450;
+   if(n.role==='pick'&&n.index===0){staffParcels.push(simTime);n.loaded=false}
+  }}
+ }
 }
 function go(){const t=locations[target];return t&&walkTo(t.x,t.y,1)}
 function setDirection(x,y){
@@ -221,7 +339,7 @@ function marker(sx,sy,txt,t,sorting=false){const move=media.matches||sorting?0:M
  rect(sx-w/2,sy-h,w,h-3,accent);rect(sx-w/2+1,sy-h+1,w-2,h-5,'#182832');g.fillStyle=accent;g.fillText(txt,sx-w/2+size*.9,sy-7);poly([[sx-4,sy-3],[sx+4,sy-3],[sx,sy+2]],accent);
 }
 function regionHull({x,y,w,d,h}){
- return [project(x,y,h),project(x+w,y,h),project(x+w,y,0),project(x+w,y+d,0),project(x,y+d,0),project(x,y+d,h)];
+ const z=deckZ(x,y);return [project(x,y,h+z),project(x+w,y,h+z),project(x+w,y,z),project(x+w,y+d,z),project(x,y+d,z),project(x,y+d,h+z)];
 }
 function paintWorker(x,y,t,behind){
  g.save();g.translate(Math.round(x),Math.round(y));g.scale(1.09,1.09);
@@ -231,7 +349,7 @@ function paintWorker(x,y,t,behind){
  worker(g,0,0,next&&!media.matches?t/60:0,carried);g.restore();
 }
 function draw(t){requestAnimationFrame(draw);if(t-frameTime<30||document.hidden||!bg)return;let delta=Math.min(1500,t-frameTime);frameTime=t;
-if(!paused){while(delta>0){
+if(!paused){moveCrew(Math.min(delta,300));while(delta>0){
  if(!next&&!beginStep(path.shift()||manualStep(player)))break;
  const left=(1-next.f)*next.duration;
  if(delta<left){next.f+=delta/next.duration;break}
@@ -239,37 +357,48 @@ if(!paused){while(delta>0){
  if(!path.length&&!manualStep(player))window.dispatchEvent(new Event('warehouse-arrive'));
 }}
 const px=next?next.from.x+(next.to.x-next.from.x)*next.f:player.x,py=next?next.from.y+(next.to.y-next.from.y)*next.f:player.y;
-screen.setTransform(1,0,0,1,0,0);screen.drawImage(bg,0,0);g=screen;g.imageSmoothingEnabled=false;g.setTransform(ratio,0,0,ratio,offX,offY);
-const obj=locations[target];if(obj){outline(obj.x+.08,obj.y+.08,.84,.84,.1,'#bde980',.08);plate(obj.x+.17,obj.y+.17,.67,.67,.1,'#bdeb7836')}
+camera(px,py);screen.setTransform(1,0,0,1,0,0);screen.fillStyle=layout.floor[0];screen.fillRect(0,0,canvas.width,canvas.height);screen.drawImage(bg,Math.round(offX-845*ratio),Math.round(offY-192*ratio));g=screen;g.imageSmoothingEnabled=false;g.setTransform(ratio,0,0,ratio,offX,offY);
+const obj=locations[target];if(obj){const z=deckZ(obj.x+.5,obj.y+.5);outline(obj.x+.08,obj.y+.08,.84,.84,z+.1,'#bde980',.08);plate(obj.x+.17,obj.y+.17,.67,.67,z+.1,'#bdeb7836')}
 if(hover&&!paused&&!solid(hover.x,hover.y))outline(hover.x+.07,hover.y+.07,.85,.85,.1,'#bed5e297',.04);
 if(t-flashStart<480&&t>=flashStart){const v=(t-flashStart)/480,sz=.35+v*.9;outline(px+.5-sz/2,py+.5-sz/2,sz,sz,2,'rgba(192,244,121,'+(1-v)+')',.09)}
 if(next||path.length){
  const route=[{x:px,y:py},...(next?[next.to]:[]),...path].map(points);
  for(let i=1;i<route.length;i++){
-  const a=project(route[i-1].x,route[i-1].y,.3),b=project(route[i].x,route[i].y,.3);
+  const a=groundPoint(route[i-1].x,route[i-1].y,.3),b=groundPoint(route[i].x,route[i].y,.3);
   line(a,b,'#182f3b',5);line(a,b,'#9ae8ff',2);
  }
 }
-const actorDepth=px+py+1.33,[actorX,actorY]=project(px+.5,py+.5);
+const actorDepth=px+py+1.33,[actorX,actorY]=groundPoint(px+.5,py+.5);
 const sprites=[...objects,{actor:true,depth:actorDepth}];
+for(const n of crew){
+ const x=n.pos.x+(n.next?(n.next.x-n.pos.x)*n.f:0),y=n.pos.y+(n.next?(n.next.y-n.pos.y)*n.f:0);
+ sprites.push({npc:n,x,y,depth:x+y+1.25});
+}
 if(typeof carried==='number'&&carried>0)sprites.push({cage:true,depth:px+py+1.67});
 parcels=parcels.filter(start=>t-start<parcelTravel);
-for(const start of parcels){
- const progress=Math.max(0,(t-start)/parcelTravel);
+staffParcels=staffParcels.filter(start=>simTime-start<parcelTravel);
+const transit=[...parcels.map(start=>t-start),...staffParcels.map(start=>simTime-start)];
+for(const age of transit){
+ const progress=Math.max(0,age/parcelTravel);
  const x=conveyor.start+(conveyor.end-conveyor.start)*progress,y=conveyor.y+.21;
  sprites.push({parcel:{x:x-.3,y},depth:x+y+.9});
 }
 const delivered=Math.max(0,shipped-parcels.length);
 for(let i=0;i<delivered;i++){
- const x=conveyor.end+(i-1)*.57-.25,y=conveyor.y-.72;
- sprites.push({parcel:{x,y,stored:true},depth:x+y+.9});
+ const x=conveyor.roomX+.27+(i%6)*.60,y=conveyor.y-.99+Math.floor(i/6)%2*.66;
+ sprites.push({parcel:{x,y,height:5+Math.floor(i/12)*11},depth:x+y+.9});
 }
 sprites.sort((a,b)=>a.depth-b.depth);
 for(const o of sprites){
- if(o.cage){const [x,y]=project(px+1,py+.2);g.save();g.translate(x,y);g.scale(.75,.75);drawCage(carried);g.restore()}
- else if(o.parcel){const {x,y,stored}=o.parcel;carton(x,y,stored?5:21,.55,.61,11,10,true)}
+ if(o.npc){
+  const n=o.npc,[x,y]=groundPoint(o.x+.5,o.y+.5);
+  worker(g,x,y,n.next&&!media.matches?simTime/110:0,n.role==='pick'&&n.loaded?'open-box':null,n.role);
+  if(n.role==='put'){g.save();g.translate(x+12,y+3);g.scale(.56,.56);drawCage(n.loaded?2:0);g.restore()}
+ }
+ else if(o.cage){const [x,y]=groundPoint(px+1,py+.2);g.save();g.translate(x,y);g.scale(.75,.75);drawCage(carried);g.restore()}
+ else if(o.parcel){const {x,y,height=21}=o.parcel;carton(x,y,height,.55,.61,11,10,true)}
  else if(o.actor)paintWorker(actorX,actorY,t,false);
- else{const [x,y]=project(o.x,o.y);g.drawImage(o.spr,Math.round(x-66),Math.round(y-138))}
+ else{const [x,y]=groundPoint(o.x,o.y);g.drawImage(o.spr,Math.round(x-66),Math.round(y-138))}
 }
 const behindRack=objects.some(({region,depth})=>{
  if(!region?.rack||depth<=actorDepth)return false;
@@ -279,16 +408,18 @@ const behindRack=objects.some(({region,depth})=>{
 if(behindRack)paintWorker(actorX,actorY,t,true);
 poly([[actorX-5,actorY-49],[actorX+5,actorY-49],[actorX,actorY-43]],'#91ddff');
 const [sortX,sortY]=project(conveyor.end,conveyor.y-.65,45);
-marker(sortX,sortY,translate('SORTING · ')+delivered,t,true);
+if(sortX*ratio+offX>=0&&sortX*ratio+offX<canvas.width)marker(sortX,sortY,translate('SORTING · ')+delivered,t,true);
 if(obj){const [sx,sy]=markerPoint(obj);marker(sx,sy,translate(obj.name).toUpperCase(),t)}
 
 }
-function pointer(e){const b=canvas.getBoundingClientRect(),u=((e.clientX-b.left)*canvas.width/b.width-offX)/ratio,v=((e.clientY-b.top)*canvas.height/b.height-offY)/ratio;const x=Math.floor((u/U+v/V)/2),y=Math.floor((v/V-u/U)/2);return {x,y,u,v}}
+function pointer(e){const b=canvas.getBoundingClientRect(),u=((e.clientX-b.left)*canvas.width/b.width-offX)/ratio,v=((e.clientY-b.top)*canvas.height/b.height-offY)/ratio;let x=(u/U+v/V)/2,y=(v/V-u/U)/2;const lift=18/(2*V);if(x+lift>=0&&x+lift<21&&y+lift>=19&&y+lift<27){x+=lift;y+=lift}return {x:Math.floor(x),y:Math.floor(y),u,v}}
 function inside(p,pts){let res=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a[1]>p.v)!==(b[1]>p.v)&&p.u<(b[0]-a[0])*(p.v-a[1])/(b[1]-a[1])+a[0])res=!res}return res}
 canvas.addEventListener('pointermove',e=>hover=pointer(e));canvas.addEventListener('pointerleave',()=>hover=null);
 canvas.addEventListener('click',e=>{if(paused)return;canvas.focus({preventScroll:true});let p=pointer(e);const t=locations[target];if(t){const [cx,cy]=markerPoint(t);if(Math.abs(p.u-cx)<33&&p.v>cy-23&&p.v<cy+5){go();return}}
 for(const o of [...objects].sort((a,b)=>b.depth-a.depth)){const r=o.region;if(r&&inside(p,regionHull(r))){const dest=locations[r.key];if(dest){walkTo(dest.x,dest.y,1);return}}}walkTo(p.x,p.y)});
 new ResizeObserver(resize).observe(canvas);drawAvatar();requestAnimationFrame(draw);
 function updateStock(stockIn,stockOut,num,atDock){const changes=new Set([...placed,...stockIn,...taken,...stockOut]);const newIn=new Set(stockIn),newOut=new Set(stockOut);for(const k of changes)if(placed.has(k)===newIn.has(k)&&taken.has(k)===newOut.has(k))changes.delete(k);if(num!==shipped)changes.add('ship');if(atDock!==cageAtDock)changes.add('receive');cageAtDock=atDock;placed=newIn;taken=newOut;shipped=num;for(const o of objects)if(o.region&&changes.has(o.region.key))o.repaint()}
-return {locations,go,setDirection,near,walkTo,setLayout,updateStock,refreshLabels:resize,dispatch(){parcels.push(performance.now())},scan(){flashStart=performance.now()},moving(){return !!next||path.length>0},pause:v=>{paused=v},setTarget(k,load){if(k!==target)path=[];target=k;carried=load},position(){return {...player}},restore(p){if(p&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&!solid(p.x,p.y)){player={x:p.x,y:p.y};path=[];next=null}}}
+return {locations,go,toggleZoom(){closeView=!closeView;resize();return closeView},zoomed:()=>closeView,
+ setAccess(open){if(gateOpen!==open){gateOpen=open;objects.find(o=>o.region?.key==='security'&&o.x===-6)?.repaint()}},
+ setDirection,near,walkTo,setLayout,updateStock,refreshLabels(){for(const o of objects)if(o.region?.key==='desk'||o.region?.key==='security')o.repaint();resize()},dispatch(){parcels.push(performance.now())},scan(){flashStart=performance.now()},moving(){return !!next||path.length>0},pause:v=>{paused=v},setTarget(k,load){if(k!==target)path=[];target=k;carried=load},position(){return {...player}},restore(p){if(p&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&!solid(p.x,p.y)){player={x:p.x,y:p.y};path=[];next=null}}}
 })();
