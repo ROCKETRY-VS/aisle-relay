@@ -1,0 +1,15 @@
+# Aisle Relay
+
+A small isometric warehouse simulator. Stock shelves, match product codes, pack orders, and send boxes down the conveyor to Sorting. Three warehouses keep separate shift progress.
+
+## Play on Windows
+
+Download `Aisle-Relay-Windows-x64.zip` from the repository’s Releases page. Extract the entire ZIP and launch **Aisle Relay.exe**. The game opens in its own window, uses local game files, and saves progress on this PC. Requires 64-bit Windows 10 or 11, .NET Framework 4.8 or later, and [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/).
+
+Hold WASD or the arrow keys to move, or click the warehouse map. Press E or use the scanner button to route, scan, pack, and ship.
+
+## Build from source
+
+On 64-bit Windows, run `./desktop/build.ps1` from PowerShell. The script downloads a pinned WebView2 SDK from NuGet, verifies its checksum, and packages the app under `dist/`.
+
+The browser edition lives in `game/`. Serve that folder with a static server or open `game/index.html` to play. The Windows launcher reuses the same game files.

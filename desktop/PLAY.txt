@@ -1,0 +1,10 @@
+Aisle Relay for Windows
+
+Extract the full ZIP. Open the Aisle Relay folder and double-click Aisle Relay.exe.
+Keep the game folder and DLLs beside the executable.
+
+Move with WASD or the arrow keys, or click a destination on the map.
+Press E or use the action button to route, scan, pack, and ship.
+Progress is saved automatically on this PC.
+
+Requires 64-bit Windows 10 or 11, .NET Framework 4.8 or later, and Microsoft Edge WebView2 Runtime.
